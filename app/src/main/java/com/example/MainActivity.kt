@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -13,10 +14,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -70,7 +73,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.model.TvProfile
 import com.example.ui.BridgeViewModel
+import com.example.ui.components.CrashRecoveryBanner
+import com.example.ui.components.DiagnosticLogViewerSheet
 import com.example.ui.components.LocalAppResources
+import com.example.ui.components.LogViewerTab
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TvSetupGuideDialog
 import com.example.ui.components.copyToClipboard
@@ -202,6 +208,7 @@ fun StreamBridgeRoot(
     val requestLogs by viewModel.requestLogs.collectAsStateWithLifecycle()
     val activeTranscode by viewModel.activeTranscode.collectAsStateWithLifecycle()
     val memoryReport by viewModel.memoryReport.collectAsStateWithLifecycle()
+    val socTelemetry by viewModel.socTelemetry.collectAsStateWithLifecycle()
     val detectedSoc by viewModel.detectedSoc.collectAsStateWithLifecycle()
     val hardwareCodecs by viewModel.hardwareCodecs.collectAsStateWithLifecycle()
     val selfTestChecks by viewModel.selfTestChecks.collectAsStateWithLifecycle()
@@ -210,9 +217,63 @@ fun StreamBridgeRoot(
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val urlInput by viewModel.urlInput.collectAsStateWithLifecycle()
     val titleInput by viewModel.titleInput.collectAsStateWithLifecycle()
+    val diagnosticEvents by viewModel.diagnosticEvents.collectAsStateWithLifecycle()
+    val latestCrash by viewModel.latestCrash.collectAsStateWithLifecycle()
+    val unacknowledgedCrash by viewModel.unacknowledgedCrash.collectAsStateWithLifecycle()
+    val redactLocalIps by viewModel.redactLocalIps.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showTvGuideDialog by remember { mutableStateOf(false) }
+    var logViewerTab by remember { mutableStateOf<LogViewerTab?>(null) }
+
+    val toastLogSaved = tr(R.string.toast_log_saved)
+    val toastLogSaveFailed = tr(R.string.toast_log_save_failed)
+    val toastLogShareFailed = tr(R.string.toast_log_share_failed)
+    val toastLogCopied = tr(R.string.toast_log_copied)
+    val toastDiagLogsCleared = tr(R.string.toast_diag_logs_cleared)
+    val shareLogChooserTitle = tr(R.string.share_log_chooser_title)
+
+    val saveLogLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.saveDiagnosticReportToUri(uri) { ok ->
+                viewModel.showMessage(if (ok) toastLogSaved else toastLogSaveFailed)
+            }
+        }
+    }
+
+    val handleSaveLogFile: () -> Unit = {
+        runCatching {
+            saveLogLauncher.launch(viewModel.defaultDiagnosticFilename())
+        }.onFailure {
+            viewModel.showMessage(toastLogSaveFailed)
+        }
+    }
+
+    val handleShareLogFile: () -> Unit = {
+        val shareUri = viewModel.createShareableReportUri()
+        if (shareUri == null) {
+            viewModel.showMessage(toastLogShareFailed)
+        } else {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, shareUri)
+                putExtra(Intent.EXTRA_SUBJECT, shareLogChooserTitle)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching {
+                context.startActivity(Intent.createChooser(sendIntent, shareLogChooserTitle))
+            }.onFailure {
+                viewModel.showMessage(toastLogShareFailed)
+            }
+        }
+    }
+
+    val handleCopyLogReport: () -> Unit = {
+        copyToClipboard(context, "StreamBridge Diagnostic Log", viewModel.buildDiagnosticReportText())
+        viewModel.showMessage(toastLogCopied)
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -302,7 +363,11 @@ fun StreamBridgeRoot(
                     },
                     actions = {
                         StatusPill(
-                            text = if (serverStats.isRunning) "ON :${serverStats.port}" else "OFF",
+                            text = if (serverStats.isRunning) {
+                                tr(R.string.topbar_server_on, serverStats.port)
+                            } else {
+                                tr(R.string.topbar_server_off)
+                            },
                             containerColor = if (serverStats.isRunning) {
                                 MaterialTheme.colorScheme.tertiaryContainer
                             } else {
@@ -382,17 +447,31 @@ fun StreamBridgeRoot(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = ROUTE_SERVER,
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = if (isTabletMode) 1240.dp else 640.dp)
                     ) {
+                        CrashRecoveryBanner(
+                            crash = unacknowledgedCrash,
+                            onViewAndExport = {
+                                viewModel.acknowledgeCrashBanner()
+                                logViewerTab = LogViewerTab.ERRORS
+                            },
+                            onDismiss = viewModel::acknowledgeCrashBanner
+                        )
+                        NavHost(
+                            navController = navController,
+                            startDestination = ROUTE_SERVER,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
                         composable(ROUTE_SERVER) {
                             ServerHubScreen(
                                 stats = serverStats,
                                 config = config,
+                                socTelemetry = socTelemetry,
                                 activeSwarms = activeSwarms,
                                 torrentEngineStatus = torrentEngineStatus,
                                 recentMedia = bridgedMedia,
@@ -411,6 +490,7 @@ fun StreamBridgeRoot(
                                 onSelectTorrentFile = viewModel::selectTorrentFile,
                                 onRemoveTorrentSwarm = viewModel::removeTorrentSwarm,
                                 onNavigateToBridge = { navigateToRoute(ROUTE_BRIDGE) },
+                                onNavigateToDiagnostics = { navigateToRoute(ROUTE_DIAGNOSTICS) },
                                 onNotify = viewModel::showMessage
                             )
                         }
@@ -437,17 +517,28 @@ fun StreamBridgeRoot(
                                 stats = serverStats,
                                 config = config,
                                 detectedSoc = detectedSoc,
+                                socTelemetry = socTelemetry,
                                 memoryReport = memoryReport,
+                                activeSwarms = activeSwarms,
                                 torrentEngineStatus = torrentEngineStatus,
                                 selfTestChecks = selfTestChecks,
                                 requestLogs = requestLogs,
                                 hardwareCodecs = hardwareCodecs,
                                 isRunningSelfTest = isRunningSelfTest,
                                 isTabletMode = isTabletMode,
+                                diagnosticEventCount = diagnosticEvents.size,
+                                latestCrash = latestCrash,
+                                redactLocalIps = redactLocalIps,
+                                onToggleRedactLocalIps = viewModel::setRedactLocalIps,
+                                onOpenLogViewer = { tab -> logViewerTab = tab },
+                                onShareLogFile = handleShareLogFile,
+                                onSaveLogFile = handleSaveLogFile,
+                                onCopyLogReport = handleCopyLogReport,
                                 onRunSelfTest = viewModel::runSelfTest,
                                 onClearLogs = viewModel::clearLogs,
                                 onRunMemoryCleanup = viewModel::runManualMemoryCleanup,
                                 onRefreshMemory = viewModel::refreshMemorySnapshot,
+                                onRefreshSocTelemetry = viewModel::refreshSocTelemetry,
                                 onPurgeP2pCache = viewModel::purgeP2pCache
                             )
                         }
@@ -456,6 +547,8 @@ fun StreamBridgeRoot(
                             SettingsScreen(
                                 stats = serverStats,
                                 config = config,
+                                detectedSoc = detectedSoc,
+                                socTelemetry = socTelemetry,
                                 screenFormInfo = screenFormInfo,
                                 detectedDeviceLanguage = detectedDeviceLanguage,
                                 onUpdateConfig = viewModel::updateConfig,
@@ -466,21 +559,42 @@ fun StreamBridgeRoot(
                             )
                         }
                     }
+                    }
                 }
             }
         }
     }
 
     if (showTvGuideDialog) {
+        val copiedFmt = tr(R.string.toast_copied_item, "%s")
         TvSetupGuideDialog(
             baseUrl = serverStats.baseUrl,
             addonUrl = serverStats.stremioAddonUrl,
             defaultToTizen24 = config.tvProfile == TvProfile.TIZEN_2_4,
             onCopy = { label, value ->
                 copyToClipboard(context, label, value)
-                viewModel.showMessage("Copied $label")
+                viewModel.showMessage(copiedFmt.replace("%s", label))
             },
             onDismiss = { showTvGuideDialog = false }
+        )
+    }
+
+    val activeViewerTab = logViewerTab
+    if (activeViewerTab != null) {
+        DiagnosticLogViewerSheet(
+            initialTab = activeViewerTab,
+            events = diagnosticEvents,
+            requestLogs = requestLogs,
+            latestCrash = latestCrash,
+            rawBundleProvider = viewModel::buildDiagnosticReportText,
+            onShareLogFile = handleShareLogFile,
+            onSaveLogFile = handleSaveLogFile,
+            onCopyReport = handleCopyLogReport,
+            onClearDiagnosticLogs = {
+                viewModel.clearDiagnosticLogs()
+                viewModel.showMessage(toastDiagLogsCleared)
+            },
+            onDismiss = { logViewerTab = null }
         )
     }
 }

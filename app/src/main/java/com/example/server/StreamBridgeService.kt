@@ -22,8 +22,11 @@ import com.example.R
 import com.example.StreamBridgeApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class StreamBridgeService : Service() {
@@ -31,6 +34,7 @@ class StreamBridgeService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var lockConfigJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,7 +67,22 @@ class StreamBridgeService : Service() {
 
         serviceScope.launch {
             val config = app.repository.getConfig()
-            acquireLocksIfEnabled(config.keepWakeLock)
+            acquireLocksIfEnabled(
+                enableWakeLock = config.keepWakeLock,
+                enableWifiLowLatencyLock = config.keepWakeLock || config.highThroughputTcpEnabled
+            )
+            lockConfigJob?.cancel()
+            lockConfigJob = serviceScope.launch {
+                app.settingsRepository.configFlow
+                    .map { it.keepWakeLock to (it.keepWakeLock || it.highThroughputTcpEnabled) }
+                    .distinctUntilChanged()
+                    .collect { (wakeEnabled, wifiLowLatencyEnabled) ->
+                        acquireLocksIfEnabled(
+                            enableWakeLock = wakeEnabled,
+                            enableWifiLowLatencyLock = wifiLowLatencyEnabled
+                        )
+                    }
+            }
             app.httpServer.updateDownstreamLimitMbps(config.downstreamLimitMbps)
             if (config.p2pEnabled) {
                 app.torrentEngine.start(config)
@@ -103,6 +122,8 @@ class StreamBridgeService : Service() {
 
     private fun stopBridgeAndSelf() {
         val app = application as StreamBridgeApp
+        lockConfigJob?.cancel()
+        lockConfigJob = null
         app.httpServer.stop()
         app.torrentEngine.stopAndPurgeAll()
         app.lanDiscoveryHelper.unregisterNsd()
@@ -112,29 +133,36 @@ class StreamBridgeService : Service() {
         stopSelf()
     }
 
-    private fun acquireLocksIfEnabled(enabled: Boolean) {
+    private fun acquireLocksIfEnabled(enableWakeLock: Boolean, enableWifiLowLatencyLock: Boolean) {
         releaseLocks()
-        if (!enabled) return
-        runCatching {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StreamBridge::ServerWakeLock").apply {
-                setReferenceCounted(false)
-                acquire(6L * 60L * 60L * 1000L)
+        val app = application as? StreamBridgeApp
+        if (enableWakeLock) {
+            runCatching {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StreamBridge::ServerWakeLock").apply {
+                    setReferenceCounted(false)
+                    acquire(6L * 60L * 60L * 1000L)
+                }
             }
         }
-        runCatching {
-            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-            } else {
-                @Suppress("DEPRECATION")
-                WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            }
-            wifiLock = wm.createWifiLock(mode, "StreamBridge::WifiLock").apply {
-                setReferenceCounted(false)
-                acquire()
+        var acquiredWifi = false
+        if (enableWifiLowLatencyLock) {
+            runCatching {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm.createWifiLock(mode, "StreamBridge::WifiLock").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+                acquiredWifi = wifiLock?.isHeld == true
             }
         }
+        app?.socPerformanceMonitor?.setWifiLockHeld(acquiredWifi)
     }
 
     private fun releaseLocks() {
@@ -142,6 +170,7 @@ class StreamBridgeService : Service() {
         wakeLock = null
         runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
         wifiLock = null
+        (application as? StreamBridgeApp)?.socPerformanceMonitor?.setWifiLockHeld(false)
     }
 
     private fun createNotificationChannel() {

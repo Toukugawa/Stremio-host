@@ -278,20 +278,19 @@ fun TvSetupGuideDialog(
 
                 when (selectedTab) {
                     0 -> {
-                        GuideStep("1", "Bypass Tizen 2.4 TLS / HTTPS Errors", "2016 Samsung K-series TVs reject modern HTTPS root certificates and P2P links. Connecting over local plain HTTP ($baseUrl) resolves fetch failures.")
-                        GuideStep("2", "1080p H.264 L4.1 + AAC (6 Mbps)", "Keep the Samsung Tizen 2.4 profile active. Incompatible MKV/HEVC/AV1/DTS files auto-transcode to clean MP4 (Dirty Frag OFF for glitch-free AVPlay seeking).")
-                        GuideStep("3", "Use Strict MP4 or Legacy HLS v3", "Enter $baseUrl as Streaming Server URL (or $addonUrl in Addons), or open $baseUrl/ in the Samsung TV browser to play directly.")
-                        GuideStep("4", "Verify Before Playing", "Run 'TV Compatibility Test' on the Diagnostics tab to confirm CORS, Strict MP4 headers, HTTP 206 seeking, and Legacy HLS v3 are green.")
+                        GuideStep("1", tr(R.string.guide_tizen_1_title), tr(R.string.guide_tizen_1_desc, baseUrl))
+                        GuideStep("2", tr(R.string.guide_tizen_2_title), tr(R.string.guide_tizen_2_desc))
+                        GuideStep("3", tr(R.string.guide_tizen_3_title), tr(R.string.guide_tizen_3_desc, baseUrl, addonUrl))
                     }
                     1 -> {
-                        GuideStep("1", "Same Wi-Fi Network", "Keep this Android device and your TV on the same Wi-Fi router (disable AP/Client isolation).")
-                        GuideStep("2", "Set Streaming Server", "In Stremio TV -> Settings -> Streaming -> Streaming Server URL, enter $baseUrl and click Reload.")
-                        GuideStep("3", "Install Built-in Addon", "Add $addonUrl in Stremio Addons to browse your hardware-transcoded TV-safe MP4 & Legacy HLS v3 library directly inside Stremio.")
+                        GuideStep("1", tr(R.string.guide_stremio_1_title), tr(R.string.guide_stremio_1_desc))
+                        GuideStep("2", tr(R.string.guide_stremio_2_title), tr(R.string.guide_stremio_2_desc, baseUrl))
+                        GuideStep("3", tr(R.string.guide_stremio_3_title), tr(R.string.guide_stremio_3_desc, addonUrl))
                     }
                     2 -> {
-                        GuideStep("1", "Bridge Non-P2P Links", "In Nuvio, use bridged stream links from StreamBridge (/stream/{id}.mp4 or /hls/{id}/playlist.m3u8) instead of raw P2P or MKV links.")
-                        GuideStep("2", "Tune Hardware or Software", "On the Transcode tab, pick Snapdragon or Exynos hardware tweaks (or Software C2 fallback) and toggle Dirty Frag if you want progressive playback while converting.")
-                        GuideStep("3", "Addon & Web Control", "Install $addonUrl inside Nuvio Addons or open $baseUrl/ on any browser to launch cached proxy links.")
+                        GuideStep("1", tr(R.string.guide_nuvio_1_title), tr(R.string.guide_nuvio_1_desc, addonUrl))
+                        GuideStep("2", tr(R.string.guide_nuvio_2_title), tr(R.string.guide_nuvio_2_desc))
+                        GuideStep("3", tr(R.string.guide_nuvio_3_title), tr(R.string.guide_nuvio_3_desc))
                     }
                 }
 

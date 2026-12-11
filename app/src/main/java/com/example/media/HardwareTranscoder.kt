@@ -2,6 +2,7 @@ package com.example.media
 
 import android.content.Context
 import android.media.MediaCodecInfo
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -13,6 +14,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.EncoderSelector
 import androidx.media3.transformer.ExportException
@@ -49,7 +51,8 @@ data class ActiveTranscodeJob(
 class HardwareTranscoder(
     private val context: Context,
     private val repository: BridgeRepository,
-    private val diskRangeCache: DiskRangeCache
+    private val diskRangeCache: DiskRangeCache,
+    private val socPerformanceMonitor: SocPerformanceMonitor
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -58,7 +61,7 @@ class HardwareTranscoder(
     private var activeMediaId: String? = null
     private var progressRunnable: Runnable? = null
 
-    private val detectedSoc by lazy { SocDetector.detectDeviceSoc() }
+    private val detectedSoc get() = socPerformanceMonitor.detectedSoc
 
     private val _activeJob = MutableStateFlow<ActiveTranscodeJob?>(null)
     val activeJob: StateFlow<ActiveTranscodeJob?> = _activeJob.asStateFlow()
@@ -90,12 +93,17 @@ class HardwareTranscoder(
                 config.transcodeIncompatibleAudioToAac
 
             val effectiveSoc = SocDetector.resolveEffectiveSoc(config.socTweakMode, detectedSoc)
+            val telemetry = socPerformanceMonitor.telemetry.value
             val siliconTag = when {
                 config.useSoftwareEncoder -> "SW C2"
-                effectiveSoc == SocTweakMode.SNAPDRAGON -> "Snapdragon HW"
-                effectiveSoc == SocTweakMode.EXYNOS -> "Exynos HW"
+                effectiveSoc == SocTweakMode.SNAPDRAGON -> "Snapdragon Venus"
+                effectiveSoc == SocTweakMode.EXYNOS -> "Exynos MFC"
                 else -> "HW Auto"
             }
+            val useHdrToneMap = shouldTranscodeVideo &&
+                config.hdrToSdrToneMapEnabled &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            val hdrTag = if (useHdrToneMap) " · HDR→SDR" else ""
             val muxTag = if (config.enableDirtyFrag) "Dirty Frag" else "Clean MP4"
             val coreMode = when {
                 shouldTranscodeVideo && shouldTranscodeAudio -> "H.264 + AAC"
@@ -103,7 +111,7 @@ class HardwareTranscoder(
                 shouldTranscodeAudio -> "Copy Video + AAC"
                 else -> "Fast Remux"
             }
-            val modeLabel = "$siliconTag · $coreMode · $muxTag"
+            val modeLabel = "$siliconTag · $coreMode$hdrTag · $muxTag"
 
             activeMediaId = media.id
             _activeJob.value = ActiveTranscodeJob(
@@ -138,7 +146,11 @@ class HardwareTranscoder(
                     .setEffects(Effects(emptyList(), videoEffects))
                     .build()
 
-                val videoSettings = buildVendorVideoEncoderSettings(config, effectiveSoc)
+                val videoSettings = buildVendorVideoEncoderSettings(
+                    config = config,
+                    effectiveSoc = effectiveSoc,
+                    operatingRateFps = telemetry.effectiveCodecOperatingRateFps
+                )
                 val encoderSelector = buildVendorEncoderSelector(config, effectiveSoc)
 
                 val encoderFactory = DefaultEncoderFactory.Builder(context)
@@ -215,7 +227,15 @@ class HardwareTranscoder(
 
                 val transformer = builder.build()
                 activeTransformer = transformer
-                transformer.start(editedMediaItem, tempFile.absolutePath)
+                if (useHdrToneMap) {
+                    val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedMediaItem))
+                    val composition = Composition.Builder(listOf(sequence))
+                        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                        .build()
+                    transformer.start(composition, tempFile.absolutePath)
+                } else {
+                    transformer.start(editedMediaItem, tempFile.absolutePath)
+                }
                 startProgressPolling(transformer, media.id, media.title, modeLabel, config.enableDirtyFrag)
             } catch (e: Exception) {
                 stopProgressPolling()
@@ -239,11 +259,18 @@ class HardwareTranscoder(
     @OptIn(UnstableApi::class)
     private fun buildVendorVideoEncoderSettings(
         config: CodecFilterConfig,
-        effectiveSoc: SocTweakMode
+        effectiveSoc: SocTweakMode,
+        operatingRateFps: Int
     ): VideoEncoderSettings {
         val bitrateBps = config.targetVideoBitrateMbps * 1_000_000
         val builder = VideoEncoderSettings.Builder()
             .setBitrate(bitrateBps)
+
+        val resolvedOperatingRate = if (config.turboCodecOperatingRate) {
+            operatingRateFps.coerceIn(24, 120)
+        } else {
+            VideoEncoderSettings.NO_VALUE
+        }
 
         when {
             config.useSoftwareEncoder -> {
@@ -257,10 +284,12 @@ class HardwareTranscoder(
             }
 
             effectiveSoc == SocTweakMode.EXYNOS -> {
-                // Exynos MFC safe profile: CBR avoids spikes, Main L4.1 avoids B-frame/Tizen 2.4 glitches
+                // Exynos MFC safe profile: CBR avoids spikes, Main L4.1 avoids B-frame/Tizen 2.4 glitches,
+                // thermal-paced operating rate prevents Exynos MFC heat bursts
                 builder
                     .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
                     .setiFrameIntervalSeconds(1.0f)
+                    .setEncoderPerformanceParameters(resolvedOperatingRate, 0)
                     .setEncodingProfileLevel(
                         MediaCodecInfo.CodecProfileLevel.AVCProfileMain,
                         MediaCodecInfo.CodecProfileLevel.AVCLevel41
@@ -268,11 +297,11 @@ class HardwareTranscoder(
             }
 
             effectiveSoc == SocTweakMode.SNAPDRAGON -> {
-                // Qualcomm Venus hardware encoder: High L4.1 + VBR + 2s GOP for clean quality & speed
+                // Qualcomm Venus hardware encoder: High L4.1 + VBR + 2s GOP + turbo operating rate (thermal-paced)
                 builder
                     .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                     .setiFrameIntervalSeconds(2.0f)
-                    .setEncoderPerformanceParameters(VideoEncoderSettings.NO_VALUE, 0)
+                    .setEncoderPerformanceParameters(resolvedOperatingRate, 0)
                     .setEncodingProfileLevel(
                         MediaCodecInfo.CodecProfileLevel.AVCProfileHigh,
                         MediaCodecInfo.CodecProfileLevel.AVCLevel41
@@ -283,6 +312,7 @@ class HardwareTranscoder(
                 builder
                     .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                     .setiFrameIntervalSeconds(2.0f)
+                    .setEncoderPerformanceParameters(resolvedOperatingRate, 0)
                     .setEncodingProfileLevel(
                         MediaCodecInfo.CodecProfileLevel.AVCProfileMain,
                         MediaCodecInfo.CodecProfileLevel.AVCLevel41

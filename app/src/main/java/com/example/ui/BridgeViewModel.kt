@@ -13,9 +13,12 @@ import com.example.data.model.CodecFilterConfig
 import com.example.data.model.HardwareCodecInfo
 import com.example.data.model.SelfTestCheck
 import com.example.data.model.ServerStats
+import com.example.data.model.SocPerformanceTelemetry
 import com.example.data.model.TorrentEngineStatus
 import com.example.data.model.TorrentSwarmUiState
 import com.example.data.model.TvProfile
+import com.example.diagnostics.CrashReportSummary
+import com.example.diagnostics.DiagnosticLogEntry
 import com.example.media.ActiveTranscodeJob
 import com.example.media.TorrentStreamEngine
 import com.example.server.StreamBridgeService
@@ -40,10 +43,18 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
     private val torrentEngine = app.torrentEngine
     private val lanDiscovery = app.lanDiscoveryHelper
     private val selfTester = app.selfTester
+    private val diagnosticRecorder = app.diagnosticLogRecorder
 
     val serverStats: StateFlow<ServerStats> = httpServer.stats
     val activeSwarms: StateFlow<List<TorrentSwarmUiState>> = torrentEngine.swarms
     val torrentEngineStatus: StateFlow<TorrentEngineStatus> = torrentEngine.engineStatus
+    val diagnosticEvents: StateFlow<List<DiagnosticLogEntry>> = diagnosticRecorder.events
+    val latestCrash: StateFlow<CrashReportSummary?> = diagnosticRecorder.latestCrash
+    val unacknowledgedCrash: StateFlow<CrashReportSummary?> = diagnosticRecorder.unacknowledgedCrash
+    val sessionStartMs: Long = diagnosticRecorder.sessionStartMs
+
+    private val _redactLocalIps = MutableStateFlow(true)
+    val redactLocalIps: StateFlow<Boolean> = _redactLocalIps.asStateFlow()
 
     val config: StateFlow<CodecFilterConfig> = repository.configFlow.stateIn(
         scope = viewModelScope,
@@ -67,7 +78,9 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
 
     val memoryReport: StateFlow<com.example.data.model.MemoryCleanupReport> = app.sessionMemoryCleaner.report
 
-    private val _detectedSoc = MutableStateFlow(com.example.media.SocDetector.detectDeviceSoc())
+    val socTelemetry: StateFlow<SocPerformanceTelemetry> = app.socPerformanceMonitor.telemetry
+
+    private val _detectedSoc = MutableStateFlow(app.socPerformanceMonitor.detectedSoc)
     val detectedSoc: StateFlow<com.example.data.model.DetectedSocInfo> = _detectedSoc.asStateFlow()
 
     private val _hardwareCodecs = MutableStateFlow<List<HardwareCodecInfo>>(emptyList())
@@ -436,7 +449,13 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshMemorySnapshot() {
         viewModelScope.launch(Dispatchers.IO) {
             app.sessionMemoryCleaner.refreshSnapshot()
+            app.socPerformanceMonitor.refreshNow()
         }
+    }
+
+    fun refreshSocTelemetry() {
+        app.socPerformanceMonitor.refreshNow()
+        _snackbarMessage.value = "Refreshed SoC thermal, radio & buffer telemetry"
     }
 
     fun runManualMemoryCleanup() {
@@ -447,6 +466,56 @@ class BridgeViewModel(application: Application) : AndroidViewModel(application) 
             )
             httpServer.refreshStorageStats()
             _snackbarMessage.value = "Memory cleaned: ${report.heapUsedMb}/${report.heapMaxMb} MB heap · ${report.clearedMetadataEntries} refs · ${report.removedTempFiles} temp files"
+        }
+    }
+
+    fun setRedactLocalIps(redact: Boolean) {
+        _redactLocalIps.value = redact
+    }
+
+    fun acknowledgeCrashBanner() {
+        diagnosticRecorder.acknowledgeCrashBanner()
+    }
+
+    fun clearDiagnosticLogs() {
+        viewModelScope.launch(Dispatchers.IO) {
+            diagnosticRecorder.clearDiagnosticLogs()
+        }
+    }
+
+    fun buildDiagnosticReportText(): String {
+        return diagnosticRecorder.buildFullDiagnosticBundle(
+            stats = serverStats.value,
+            config = config.value,
+            detectedSoc = detectedSoc.value,
+            socTelemetry = socTelemetry.value,
+            engineStatus = torrentEngineStatus.value,
+            activeSwarms = activeSwarms.value,
+            requestLogs = requestLogs.value,
+            redactLocalIps = _redactLocalIps.value
+        )
+    }
+
+    fun defaultDiagnosticFilename(): String = diagnosticRecorder.defaultExportFilename()
+
+    fun createShareableReportUri(): Uri? {
+        val text = buildDiagnosticReportText()
+        return diagnosticRecorder.createShareableLogFileUri(text)
+    }
+
+    fun saveDiagnosticReportToUri(targetUri: Uri, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = runCatching {
+                val reportText = buildDiagnosticReportText()
+                app.contentResolver.openOutputStream(targetUri)?.use { out ->
+                    out.write(reportText.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: return@runCatching false
+                true
+            }.getOrDefault(false)
+            launch(Dispatchers.Main) {
+                onComplete(ok)
+            }
         }
     }
 }

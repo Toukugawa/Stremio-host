@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteForever
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,31 +53,24 @@ fun ActiveP2pSwarmCard(
     onSelectFile: (Int) -> Unit,
     onCopyTvUrl: (String) -> Unit,
     onRemoveSwarm: () -> Unit,
+    onOpenFullTelemetry: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val (statusLabel, pillContainer, pillContent) = when (swarm.status) {
-        TorrentSwarmStatus.RESOLVING_METADATA -> Triple(
-            "RESOLVING",
+    val statusLabel = swarm.status.localizedLabel()
+    val (pillContainer, pillContent) = when (swarm.status) {
+        TorrentSwarmStatus.RESOLVING_METADATA -> Pair(
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.secondary
         )
-        TorrentSwarmStatus.BUFFERING -> Triple(
-            "BUFFERING",
+        TorrentSwarmStatus.BUFFERING -> Pair(
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.primary
         )
-        TorrentSwarmStatus.STREAMING -> Triple(
-            "STREAMING",
+        TorrentSwarmStatus.STREAMING, TorrentSwarmStatus.SEEDING -> Pair(
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.tertiary
         )
-        TorrentSwarmStatus.SEEDING -> Triple(
-            "SEEDING",
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.tertiary
-        )
-        TorrentSwarmStatus.ERROR -> Triple(
-            "ERROR",
+        TorrentSwarmStatus.ERROR -> Pair(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.error
         )
@@ -83,6 +78,7 @@ fun ActiveP2pSwarmCard(
 
     val tvStreamUrl = "$baseUrl/${swarm.infoHash}/${swarm.selectedFileIndex}"
     val videoFiles = swarm.files.filter { it.isVideo }
+    val pt = swarm.pieceTelemetry
 
     Card(
         modifier = modifier.testTag("p2p_swarm_card_${swarm.infoHash.take(8)}"),
@@ -121,7 +117,7 @@ fun ActiveP2pSwarmCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${swarm.infoHash.take(12)}… · file #${swarm.selectedFileIndex}",
+                            text = tr(R.string.swarm_file_tag, swarm.infoHash.take(12), swarm.selectedFileIndex),
                             fontFamily = MonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,7 +134,7 @@ fun ActiveP2pSwarmCard(
                 )
             }
 
-            // Live speed & swarm metrics
+            // Live speed, peer count & piece exchange summary
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -152,34 +148,66 @@ fun ActiveP2pSwarmCard(
                     color = MaterialTheme.colorScheme.tertiary
                 )
                 Text(
-                    text = "${swarm.connectedPeers} peers (${swarm.connectedSeeders} seeds) · ${swarm.progressPercent}%",
+                    text = tr(
+                        R.string.swarm_peers_summary,
+                        swarm.connectedPeers,
+                        swarm.connectedSeeders,
+                        swarm.progressPercent
+                    ),
                     fontFamily = MonoFontFamily,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
+            // Compact visual piece map on Server Hub
             if (swarm.status == TorrentSwarmStatus.RESOLVING_METADATA) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp),
+                        .height(6.dp),
                     color = MaterialTheme.colorScheme.secondary,
                     trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
                 )
             } else {
-                LinearProgressIndicator(
-                    progress = { (swarm.progressPercent / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp),
-                    color = if (swarm.status == TorrentSwarmStatus.ERROR) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.tertiary
-                    },
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                PieceExchangeVisualMap(
+                    bins = pt.pieceMapBins,
+                    compact = true
                 )
+            }
+
+            // Inline piece count + jump to full Diagnostics peer & piece telemetry
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (pt.totalPieces > 0) {
+                        tr(R.string.swarm_pieces_inline, pt.piecesCompleted, pt.totalPieces)
+                    } else {
+                        tr(R.string.telemetry_peer_waiting)
+                    },
+                    fontFamily = MonoFontFamily,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = onOpenFullTelemetry,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("open_full_telemetry_${swarm.infoHash.take(8)}")
+                ) {
+                    Text(
+                        text = tr(R.string.action_view_peers_pieces),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
 
             if (!swarm.errorMessage.isNullOrBlank()) {
@@ -262,10 +290,10 @@ fun P2pEngineStatusCard(
     modifier: Modifier = Modifier
 ) {
     val badgeText = when {
-        !p2pEnabled -> "DISABLED"
-        !engineStatus.nativeLibraryAvailable -> "UNAVAILABLE"
-        engineStatus.isRunning -> "DHT LIVE · ${engineStatus.dhtNodes}"
-        else -> "STANDBY"
+        !p2pEnabled -> tr(R.string.p2p_badge_disabled)
+        !engineStatus.nativeLibraryAvailable -> tr(R.string.p2p_badge_unavailable)
+        engineStatus.isRunning -> tr(R.string.p2p_badge_dht_live, engineStatus.dhtNodes)
+        else -> tr(R.string.p2p_badge_standby)
     }
     val badgeContainer = when {
         !p2pEnabled || !engineStatus.nativeLibraryAvailable -> MaterialTheme.colorScheme.errorContainer
@@ -338,12 +366,12 @@ fun P2pEngineStatusCard(
                 ) {
                     Column {
                         Text(
-                            text = "SWARMS · ↓ / ↑",
+                            text = tr(R.string.label_swarms_speed),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "${engineStatus.activeSwarmCount} active · ↓ ${formatThroughput(engineStatus.totalDownloadRateBps)} · ↑ ${formatThroughput(engineStatus.totalUploadRateBps)}",
+                            text = "${engineStatus.activeSwarmCount} · ↓ ${formatThroughput(engineStatus.totalDownloadRateBps)} · ↑ ${formatThroughput(engineStatus.totalUploadRateBps)}",
                             fontFamily = MonoFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -352,7 +380,7 @@ fun P2pEngineStatusCard(
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "P2P TEMP",
+                            text = tr(R.string.label_p2p_temp),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

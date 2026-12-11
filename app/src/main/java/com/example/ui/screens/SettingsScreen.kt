@@ -59,13 +59,20 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppThemeMode
+import com.example.data.model.BufferSizePreset
 import com.example.data.model.CodecFilterConfig
 import com.example.data.model.ColorMixLevel
+import com.example.data.model.DetectedSocInfo
 import com.example.data.model.LayoutFormMode
 import com.example.data.model.ScreenFormInfo
 import com.example.data.model.ServerStats
+import com.example.data.model.SocPerformanceTelemetry
+import com.example.ui.components.BeginnerLearnMoreTip
+import com.example.ui.components.SocEngineSettingsCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.formatBytes
+import com.example.ui.components.localizeBufferReason
+import com.example.ui.components.localizedLabel
 import com.example.ui.components.tr
 import com.example.ui.theme.MonoFontFamily
 
@@ -73,6 +80,8 @@ import com.example.ui.theme.MonoFontFamily
 fun SettingsScreen(
     stats: ServerStats,
     config: CodecFilterConfig,
+    detectedSoc: DetectedSocInfo,
+    socTelemetry: SocPerformanceTelemetry,
     screenFormInfo: ScreenFormInfo,
     detectedDeviceLanguage: AppLanguage,
     onUpdateConfig: ((CodecFilterConfig) -> CodecFilterConfig) -> Unit,
@@ -81,6 +90,7 @@ fun SettingsScreen(
     onPurgeP2pCache: () -> Unit,
     onNotify: (String) -> Unit
 ) {
+    val savedHeadersMsg = tr(R.string.toast_saved_headers)
     var portText by remember { mutableStateOf(config.serverPort.toString()) }
     var userAgentText by remember { mutableStateOf(config.customUserAgent) }
     var refererText by remember { mutableStateOf(config.customReferer) }
@@ -124,6 +134,15 @@ fun SettingsScreen(
                         onNotify = onNotify
                     )
                 }
+                item {
+                    SocEngineSettingsCard(
+                        detectedSoc = detectedSoc,
+                        config = config,
+                        telemetry = socTelemetry,
+                        onUpdateConfig = onUpdateConfig,
+                        onNotify = onNotify
+                    )
+                }
                 item { Spacer(modifier = Modifier.height(12.dp)) }
             }
 
@@ -147,9 +166,11 @@ fun SettingsScreen(
                     DiskCacheStorageCard(
                         stats = stats,
                         config = config,
+                        socTelemetry = socTelemetry,
                         onUpdateConfig = onUpdateConfig,
                         onClearStreamCache = onClearStreamCache,
-                        onClearTranscodedFiles = onClearTranscodedFiles
+                        onClearTranscodedFiles = onClearTranscodedFiles,
+                        onNotify = onNotify
                     )
                 }
                 item {
@@ -165,7 +186,7 @@ fun SettingsScreen(
                                     customReferer = refererText.trim()
                                 )
                             }
-                            onNotify("Saved upstream proxy headers")
+                            onNotify(savedHeadersMsg)
                         }
                     )
                 }
@@ -196,6 +217,15 @@ fun SettingsScreen(
                 )
             }
             item {
+                SocEngineSettingsCard(
+                    detectedSoc = detectedSoc,
+                    config = config,
+                    telemetry = socTelemetry,
+                    onUpdateConfig = onUpdateConfig,
+                    onNotify = onNotify
+                )
+            }
+            item {
                 P2pTorrentEngineCard(
                     stats = stats,
                     config = config,
@@ -208,9 +238,11 @@ fun SettingsScreen(
                 DiskCacheStorageCard(
                     stats = stats,
                     config = config,
+                    socTelemetry = socTelemetry,
                     onUpdateConfig = onUpdateConfig,
                     onClearStreamCache = onClearStreamCache,
-                    onClearTranscodedFiles = onClearTranscodedFiles
+                    onClearTranscodedFiles = onClearTranscodedFiles,
+                    onNotify = onNotify
                 )
             }
             item {
@@ -226,7 +258,7 @@ fun SettingsScreen(
                                 customReferer = refererText.trim()
                             )
                         }
-                        onNotify("Saved upstream proxy headers")
+                        onNotify(savedHeadersMsg)
                     }
                 )
             }
@@ -476,6 +508,9 @@ private fun LanNetworkingCard(
     onUpdateConfig: ((CodecFilterConfig) -> CodecFilterConfig) -> Unit,
     onNotify: (String) -> Unit
 ) {
+    val invalidPortMsg = tr(R.string.toast_port_invalid)
+    val portUpdatedFmt = tr(R.string.toast_port_updated, 11470)
+    val unlimitedLabel = tr(R.string.label_unlimited)
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -494,6 +529,11 @@ private fun LanNetworkingCard(
                 Icon(Icons.Filled.Dns, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(tr(R.string.card_lan_network_title), style = MaterialTheme.typography.titleLarge)
             }
+
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_lan_network_body,
+                testTag = "tip_lan_network"
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -515,10 +555,10 @@ private fun LanNetworkingCard(
                     onClick = {
                         val parsed = portText.toIntOrNull()
                         if (parsed == null || parsed !in 1024..65535) {
-                            onNotify("Choose a valid port between 1024 and 65535")
+                            onNotify(invalidPortMsg)
                         } else {
                             onUpdateConfig { it.copy(serverPort = parsed) }
-                            onNotify("Server port updated to $parsed")
+                            onNotify(portUpdatedFmt.replace("11470", parsed.toString()))
                         }
                     },
                     modifier = Modifier
@@ -537,7 +577,7 @@ private fun LanNetworkingCard(
                         onClick = {
                             onPortTextChange(p.toString())
                             onUpdateConfig { it.copy(serverPort = p) }
-                            onNotify("Switched port to $p")
+                            onNotify(portUpdatedFmt.replace("11470", p.toString()))
                         },
                         label = { Text(label) }
                     )
@@ -546,7 +586,6 @@ private fun LanNetworkingCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Downstream Bandwidth Rate-Limiter for slower legacy TV Wi-Fi
             var sliderLimitMbps by remember(config.downstreamLimitMbps) {
                 mutableFloatStateOf(config.downstreamLimitMbps.toFloat().coerceIn(0f, 80f))
             }
@@ -563,11 +602,7 @@ private fun LanNetworkingCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (displayedLimitMbps <= 0) {
-                        tr(R.string.label_unlimited)
-                    } else {
-                        "$displayedLimitMbps Mbps"
-                    },
+                    text = if (displayedLimitMbps <= 0) unlimitedLabel else "$displayedLimitMbps Mbps",
                     fontFamily = MonoFontFamily,
                     color = if (displayedLimitMbps <= 0) {
                         MaterialTheme.colorScheme.tertiary
@@ -586,13 +621,13 @@ private fun LanNetworkingCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf(0, 8, 15, 25, 50).forEach { mbps ->
-                    val label = if (mbps == 0) tr(R.string.label_unlimited) else "$mbps Mbps"
+                    val label = if (mbps == 0) unlimitedLabel else "$mbps Mbps"
                     FilterChip(
                         selected = displayedLimitMbps == mbps,
                         onClick = {
                             sliderLimitMbps = mbps.toFloat()
                             onUpdateConfig { it.copy(downstreamLimitMbps = mbps) }
-                            onNotify(if (mbps == 0) "Downstream rate limit: Unlimited" else "Downstream rate limit: $mbps Mbps")
+                            onNotify(label)
                         },
                         label = { Text(label) },
                         modifier = Modifier.testTag("rate_limit_$mbps")
@@ -616,8 +651,8 @@ private fun LanNetworkingCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             SettingToggleRow(
-                title = "mDNS / NSD LAN Discovery",
-                subtitle = "Advertise StreamBridge via Bonjour (_http._tcp) on your home Wi-Fi",
+                title = tr(R.string.switch_nsd_title),
+                subtitle = tr(R.string.switch_nsd_desc),
                 checked = config.enableNsdDiscovery,
                 onCheckedChange = { checked ->
                     onUpdateConfig { it.copy(enableNsdDiscovery = checked) }
@@ -625,8 +660,8 @@ private fun LanNetworkingCard(
             )
 
             SettingToggleRow(
-                title = "Keep CPU & Wi-Fi High-Performance Awake",
-                subtitle = "Prevents Android sleep from dropping active TV streams when screen locks",
+                title = tr(R.string.switch_wakelock_title),
+                subtitle = tr(R.string.switch_wakelock_desc),
                 checked = config.keepWakeLock,
                 onCheckedChange = { checked ->
                     onUpdateConfig { it.copy(keepWakeLock = checked) }
@@ -671,13 +706,17 @@ private fun P2pTorrentEngineCard(
                 }
             }
 
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_p2p_engine_body,
+                testTag = "tip_p2p_engine"
+            )
+
             SettingToggleRow(
                 title = tr(R.string.label_p2p_enable),
                 subtitle = tr(R.string.label_p2p_enable_desc),
                 checked = config.p2pEnabled,
                 onCheckedChange = { checked ->
                     onUpdateConfig { it.copy(p2pEnabled = checked) }
-                    onNotify(if (checked) "Built-in P2P torrent engine enabled" else "P2P torrent engine disabled")
                 },
                 switchTag = "p2p_enabled_switch"
             )
@@ -686,7 +725,6 @@ private fun P2pTorrentEngineCard(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Balanced Seeding Upload Cap
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -728,7 +766,7 @@ private fun P2pTorrentEngineCard(
                                 selected = config.p2pUploadLimitKbps == kbps,
                                 onClick = {
                                     onUpdateConfig { it.copy(p2pUploadLimitKbps = kbps) }
-                                    onNotify("P2P upload cap: $label")
+                                    onNotify(label)
                                 },
                                 label = { Text(label) },
                                 modifier = Modifier.testTag("p2p_upload_$kbps")
@@ -736,7 +774,6 @@ private fun P2pTorrentEngineCard(
                         }
                     }
 
-                    // Max Peer Connections
                     var peerSlider by remember(config.p2pMaxConnections) {
                         mutableFloatStateOf(config.p2pMaxConnections.toFloat().coerceIn(20f, 150f))
                     }
@@ -746,7 +783,7 @@ private fun P2pTorrentEngineCard(
                     ) {
                         Text(tr(R.string.label_p2p_max_peers), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "${peerSlider.toInt()} peers",
+                            text = tr(R.string.label_peers_count, peerSlider.toInt()),
                             fontFamily = MonoFontFamily,
                             color = MaterialTheme.colorScheme.tertiary
                         )
@@ -765,20 +802,20 @@ private fun P2pTorrentEngineCard(
                         modifier = Modifier.testTag("p2p_max_peers_slider")
                     )
 
-                    // Idle Auto-Purge Window
                     Text(tr(R.string.label_p2p_idle_purge), style = MaterialTheme.typography.titleSmall)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         listOf(2, 5, 15, 30).forEach { mins ->
+                            val minLabel = tr(R.string.label_minutes_short, mins)
                             FilterChip(
                                 selected = config.p2pIdlePurgeMinutes == mins,
                                 onClick = {
                                     onUpdateConfig { it.copy(p2pIdlePurgeMinutes = mins) }
-                                    onNotify("Auto-purge idle torrents after $mins min")
+                                    onNotify(minLabel)
                                 },
-                                label = { Text("$mins min") },
+                                label = { Text(minLabel) },
                                 modifier = Modifier.testTag("p2p_purge_${mins}m")
                             )
                         }
@@ -790,7 +827,7 @@ private fun P2pTorrentEngineCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Temp P2P Piece Cache (${stats.activeP2pSwarms} active)",
+                            text = tr(R.string.label_temp_p2p_cache, stats.activeP2pSwarms),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -819,13 +856,16 @@ private fun P2pTorrentEngineCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DiskCacheStorageCard(
     stats: ServerStats,
     config: CodecFilterConfig,
+    socTelemetry: SocPerformanceTelemetry,
     onUpdateConfig: ((CodecFilterConfig) -> CodecFilterConfig) -> Unit,
     onClearStreamCache: () -> Unit,
-    onClearTranscodedFiles: () -> Unit
+    onClearTranscodedFiles: () -> Unit,
+    onNotify: (String) -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -846,25 +886,97 @@ private fun DiskCacheStorageCard(
                 Text(tr(R.string.card_disk_cache_title), style = MaterialTheme.typography.titleLarge)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text("Byte-Range Stream Cache", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatBytes(stats.diskCacheBytes), fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.primary)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Transcoded TV-Safe MP4s", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatBytes(stats.transcodedBytes), fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.secondary)
-                }
-            }
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_buffer_cache_body,
+                testTag = "tip_buffer_cache"
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Max Ring-Cache Quota", style = MaterialTheme.typography.titleSmall)
+                Column {
+                    Text(tr(R.string.label_stream_cache_used), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatBytes(stats.diskCacheBytes), fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.primary)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(tr(R.string.label_transcoded_used), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatBytes(stats.transcodedBytes), fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Unified Stream & TCP Buffer Size Preset (Auto + Manual tiers)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = tr(R.string.label_buffer_preset),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                StatusPill(
+                    text = tr(R.string.buffer_live_badge, socTelemetry.resolvedTcpBufferKb),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(
+                text = tr(R.string.label_buffer_preset_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                BufferSizePreset.entries.forEach { preset ->
+                    val presetLabel = preset.localizedLabel()
+                    FilterChip(
+                        selected = config.bufferSizePreset == preset,
+                        onClick = {
+                            onUpdateConfig {
+                                it.copy(
+                                    bufferSizePreset = preset,
+                                    readAheadMb = if (preset == BufferSizePreset.AUTO) it.readAheadMb else preset.recommendedReadAheadMb
+                                )
+                            }
+                            onNotify(presetLabel)
+                        },
+                        label = { Text(presetLabel) },
+                        modifier = Modifier.testTag("buffer_preset_${preset.id}")
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest
+            ) {
+                Text(
+                    text = tr(
+                        R.string.buffer_live_summary,
+                        localizeBufferReason(socTelemetry, config.bufferSizePreset),
+                        socTelemetry.resolvedStreamChunkKb,
+                        socTelemetry.resolvedReadAheadMb
+                    ),
+                    fontFamily = MonoFontFamily,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(tr(R.string.label_max_cache_quota), style = MaterialTheme.typography.titleSmall)
                 Text("${config.maxCacheSizeMb} MB", fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.primary)
             }
             Slider(
@@ -878,12 +990,31 @@ private fun DiskCacheStorageCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Read-Ahead Prefetch Window", style = MaterialTheme.typography.titleSmall)
-                Text("${config.readAheadMb} MB", fontFamily = MonoFontFamily, color = MaterialTheme.colorScheme.tertiary)
+                Text(tr(R.string.label_read_ahead_window), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = if (config.bufferSizePreset == BufferSizePreset.AUTO) {
+                        "${tr(R.string.buffer_auto)} (${socTelemetry.resolvedReadAheadMb} MB)"
+                    } else {
+                        "${config.readAheadMb} MB"
+                    },
+                    fontFamily = MonoFontFamily,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
             }
             Slider(
-                value = config.readAheadMb.toFloat(),
-                onValueChange = { v -> onUpdateConfig { it.copy(readAheadMb = v.toInt()) } },
+                value = if (config.bufferSizePreset == BufferSizePreset.AUTO) {
+                    socTelemetry.resolvedReadAheadMb.toFloat().coerceIn(4f, 32f)
+                } else {
+                    config.readAheadMb.toFloat().coerceIn(4f, 32f)
+                },
+                onValueChange = { v ->
+                    onUpdateConfig {
+                        it.copy(
+                            bufferSizePreset = if (it.bufferSizePreset == BufferSizePreset.AUTO) BufferSizePreset.KB_512 else it.bufferSizePreset,
+                            readAheadMb = v.toInt()
+                        )
+                    }
+                },
                 valueRange = 4f..32f,
                 steps = 6
             )
@@ -959,15 +1090,20 @@ private fun UpstreamProxyHeadersCard(
                 Text(tr(R.string.card_proxy_headers_title), style = MaterialTheme.typography.titleLarge)
             }
             Text(
-                text = "Fix 403 Forbidden and CDN fetch drops when Debrid or media hosts reject default Smart TV player headers.",
+                text = tr(R.string.card_proxy_headers_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_proxy_headers_body,
+                testTag = "tip_proxy_headers"
             )
 
             OutlinedTextField(
                 value = userAgentText,
                 onValueChange = onUserAgentChange,
-                label = { Text("Upstream User-Agent") },
+                label = { Text(tr(R.string.label_user_agent)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
@@ -976,7 +1112,7 @@ private fun UpstreamProxyHeadersCard(
             OutlinedTextField(
                 value = refererText,
                 onValueChange = onRefererChange,
-                label = { Text("Optional Referer Header") },
+                label = { Text(tr(R.string.label_referer)) },
                 placeholder = { Text("https://source-host.example/") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

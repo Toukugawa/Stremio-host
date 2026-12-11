@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class SessionMemoryCleaner(
     private val context: Context,
     private val diskRangeCache: DiskRangeCache,
-    private val torrentEngine: TorrentStreamEngine
+    private val torrentEngine: TorrentStreamEngine,
+    private val workloadCoordinator: WorkloadCoordinator
 ) {
     private val isCleaning = AtomicBoolean(false)
 
@@ -58,7 +59,8 @@ class SessionMemoryCleaner(
                 )
             val purgedSwarms = torrentEngine.purgeSwarms(forceAll = shouldForcePurgeP2p)
 
-            // 5. Encourage JVM to release freed 2 MB byte-array buffers promptly
+            // 5. Release pooled reusable streaming buffers and encourage JVM reclaim
+            val clearedPooledBuffers = workloadCoordinator.clearBufferPool()
             runCatching { System.gc() }
 
             val afterHeapMb = currentHeapUsedMb()
@@ -74,7 +76,7 @@ class SessionMemoryCleaner(
                 lastCleanupTimestampMs = System.currentTimeMillis(),
                 lastCleanupTrigger = trigger,
                 freedHeapMb = freedMb,
-                clearedMetadataEntries = clearedMetadata,
+                clearedMetadataEntries = clearedMetadata + clearedPooledBuffers,
                 removedTempFiles = removedTemps + purgedSwarms
             )
             _report.value = updated

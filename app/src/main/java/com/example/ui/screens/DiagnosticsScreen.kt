@@ -51,12 +51,21 @@ import com.example.data.model.HardwareCodecInfo
 import com.example.data.model.MemoryCleanupReport
 import com.example.data.model.SelfTestCheck
 import com.example.data.model.ServerStats
+import com.example.data.model.SocPerformanceTelemetry
 import com.example.data.model.TorrentEngineStatus
+import com.example.data.model.TorrentSwarmUiState
+import com.example.diagnostics.CrashReportSummary
 import com.example.media.SocDetector
+import com.example.ui.components.BeginnerLearnMoreTip
+import com.example.ui.components.DiagnosticLogsExportCard
+import com.example.ui.components.LivePeerPieceTelemetryCard
+import com.example.ui.components.LogViewerTab
 import com.example.ui.components.P2pEngineStatusCard
+import com.example.ui.components.SocPerformanceTelemetryCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.formatBytes
 import com.example.ui.components.formatTimestamp
+import com.example.ui.components.localizedLabel
 import com.example.ui.components.tr
 import com.example.ui.theme.MonoFontFamily
 
@@ -65,17 +74,28 @@ fun DiagnosticsScreen(
     stats: ServerStats,
     config: CodecFilterConfig,
     detectedSoc: DetectedSocInfo,
+    socTelemetry: SocPerformanceTelemetry,
     memoryReport: MemoryCleanupReport,
+    activeSwarms: List<TorrentSwarmUiState>,
     torrentEngineStatus: TorrentEngineStatus,
     selfTestChecks: List<SelfTestCheck>,
     requestLogs: List<RequestLogEntity>,
     hardwareCodecs: List<HardwareCodecInfo>,
     isRunningSelfTest: Boolean,
     isTabletMode: Boolean,
+    diagnosticEventCount: Int,
+    latestCrash: CrashReportSummary?,
+    redactLocalIps: Boolean,
+    onToggleRedactLocalIps: (Boolean) -> Unit,
+    onOpenLogViewer: (LogViewerTab) -> Unit,
+    onShareLogFile: () -> Unit,
+    onSaveLogFile: () -> Unit,
+    onCopyLogReport: () -> Unit,
     onRunSelfTest: () -> Unit,
     onClearLogs: () -> Unit,
     onRunMemoryCleanup: () -> Unit,
     onRefreshMemory: () -> Unit,
+    onRefreshSocTelemetry: () -> Unit,
     onPurgeP2pCache: () -> Unit
 ) {
     LaunchedEffect(Unit) {
@@ -97,10 +117,37 @@ fun DiagnosticsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
+                    LivePeerPieceTelemetryCard(
+                        connectedClients = stats.connectedClients,
+                        activeSwarms = activeSwarms,
+                        engineStatus = torrentEngineStatus
+                    )
+                }
+                item {
+                    DiagnosticLogsExportCard(
+                        eventCount = diagnosticEventCount,
+                        latestCrash = latestCrash,
+                        redactLocalIps = redactLocalIps,
+                        onToggleRedactLocalIps = onToggleRedactLocalIps,
+                        onOpenViewer = onOpenLogViewer,
+                        onShareLogFile = onShareLogFile,
+                        onSaveLogFile = onSaveLogFile,
+                        onCopyReport = onCopyLogReport
+                    )
+                }
+                item {
                     SelfTestCard(
                         selfTestChecks = selfTestChecks,
                         isRunningSelfTest = isRunningSelfTest,
                         onRunSelfTest = onRunSelfTest
+                    )
+                }
+                item {
+                    SocPerformanceTelemetryCard(
+                        detectedSoc = detectedSoc,
+                        config = config,
+                        telemetry = socTelemetry,
+                        onRefreshTelemetry = onRefreshSocTelemetry
                     )
                 }
                 item {
@@ -158,10 +205,37 @@ fun DiagnosticsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
+                LivePeerPieceTelemetryCard(
+                    connectedClients = stats.connectedClients,
+                    activeSwarms = activeSwarms,
+                    engineStatus = torrentEngineStatus
+                )
+            }
+            item {
+                DiagnosticLogsExportCard(
+                    eventCount = diagnosticEventCount,
+                    latestCrash = latestCrash,
+                    redactLocalIps = redactLocalIps,
+                    onToggleRedactLocalIps = onToggleRedactLocalIps,
+                    onOpenViewer = onOpenLogViewer,
+                    onShareLogFile = onShareLogFile,
+                    onSaveLogFile = onSaveLogFile,
+                    onCopyReport = onCopyLogReport
+                )
+            }
+            item {
                 SelfTestCard(
                     selfTestChecks = selfTestChecks,
                     isRunningSelfTest = isRunningSelfTest,
                     onRunSelfTest = onRunSelfTest
+                )
+            }
+            item {
+                SocPerformanceTelemetryCard(
+                    detectedSoc = detectedSoc,
+                    config = config,
+                    telemetry = socTelemetry,
+                    onRefreshTelemetry = onRefreshSocTelemetry
                 )
             }
             item {
@@ -261,7 +335,7 @@ private fun SessionMemoryHealthCard(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 StatusPill(
-                    text = if (autoCleanupEnabled) "AUTO CLEAN" else "MANUAL",
+                    text = if (autoCleanupEnabled) tr(R.string.badge_auto_clean) else tr(R.string.badge_manual),
                     containerColor = if (autoCleanupEnabled) {
                         MaterialTheme.colorScheme.tertiaryContainer
                     } else {
@@ -390,6 +464,11 @@ private fun SelfTestCard(
                 }
             }
 
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_selftest_body,
+                testTag = "tip_selftest"
+            )
+
             Button(
                 onClick = onRunSelfTest,
                 enabled = !isRunningSelfTest,
@@ -458,7 +537,7 @@ private fun SelfTestCard(
                                     if (!check.fixHint.isNullOrBlank()) {
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Fix: ${check.fixHint}",
+                                            text = tr(R.string.label_fix_prefix, check.fixHint),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.secondary
                                         )
@@ -691,12 +770,12 @@ private fun HardwareCodecEngineCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         StatusPill(
-                            text = if (config.useSoftwareEncoder) "SW C2" else effectiveSoc.shortBadge,
+                            text = if (config.useSoftwareEncoder) tr(R.string.badge_sw_fallback) else effectiveSoc.localizedLabel(),
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.primary
                         )
                         StatusPill(
-                            text = if (config.enableDirtyFrag) "DIRTY FRAG" else "CLEAN MP4",
+                            text = if (config.enableDirtyFrag) tr(R.string.badge_dirty_frag) else tr(R.string.badge_clean_mp4),
                             containerColor = if (config.enableDirtyFrag) {
                                 MaterialTheme.colorScheme.secondaryContainer
                             } else {
@@ -739,7 +818,7 @@ private fun HardwareCodecEngineCard(
                         )
                     }
                     StatusPill(
-                        text = if (codec.isHardwareAccelerated) "HW ACCEL" else "SW FALLBACK",
+                        text = if (codec.isHardwareAccelerated) tr(R.string.badge_hw_accel) else tr(R.string.badge_sw_fallback),
                         containerColor = if (codec.isHardwareAccelerated) {
                             MaterialTheme.colorScheme.tertiaryContainer
                         } else {

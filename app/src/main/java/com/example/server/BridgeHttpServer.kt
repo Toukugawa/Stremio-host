@@ -9,9 +9,15 @@ import com.example.data.db.RequestLogEntity
 import com.example.data.model.CodecFilterConfig
 import com.example.data.model.ConnectedTvClient
 import com.example.data.model.ServerStats
+import com.example.diagnostics.DiagnosticLogCategory
+import com.example.diagnostics.DiagnosticLogLevel
+import com.example.diagnostics.DiagnosticLogRecorder
 import com.example.media.CodecInspector
 import com.example.media.DiskRangeCache
+import com.example.media.SocPerformanceMonitor
 import com.example.media.TorrentStreamEngine
+import com.example.media.WorkloadCoordinator
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,10 +55,22 @@ class BridgeHttpServer(
     private val diskRangeCache: DiskRangeCache,
     private val codecInspector: CodecInspector,
     private val torrentEngine: TorrentStreamEngine,
+    private val socPerformanceMonitor: SocPerformanceMonitor,
+    private val workloadCoordinator: WorkloadCoordinator,
+    private val diagnostics: DiagnosticLogRecorder? = null,
     private val onIdleSessionEnded: (() -> Unit)? = null
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val torrentHandler = TorrentHttpHandler(torrentEngine)
+    private val serverExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        diagnostics?.record(
+            level = DiagnosticLogLevel.ERROR,
+            category = DiagnosticLogCategory.SERVER,
+            message = "Recovered from HTTP server coroutine error",
+            throwable = throwable,
+            flushImmediately = true
+        )
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + serverExceptionHandler)
+    private val torrentHandler = TorrentHttpHandler(torrentEngine, workloadCoordinator, diagnostics)
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -63,14 +81,19 @@ class BridgeHttpServer(
     private data class ClientSession(
         val ip: String,
         val deviceLabel: String,
+        val clientAppTag: String,
         val lastActivity: String,
         val lastSeenMs: Long,
-        val openSockets: Int
+        val openSockets: Int,
+        val currentThroughputBps: Long = 0L,
+        val totalBytesSent: Long = 0L,
+        val requestCount: Long = 0L
     )
 
     private val connectedClientsMap = ConcurrentHashMap<String, ClientSession>()
 
     private val activeConnections = AtomicInteger(0)
+    private val activeMediaStreams = AtomicInteger(0)
     private val downstreamLimitMbps = AtomicInteger(0)
     private val totalRequests = AtomicLong(0)
     private val totalBytesServed = AtomicLong(0)
@@ -95,6 +118,12 @@ class BridgeHttpServer(
                 bind(InetSocketAddress("0.0.0.0", port), 64)
             }
             serverSocket = socket
+            diagnostics?.record(
+                level = DiagnosticLogLevel.INFO,
+                category = DiagnosticLogCategory.SERVER,
+                message = "Bridge HTTP server listening on http://$lanIp:$port",
+                flushImmediately = true
+            )
             _stats.update {
                 it.copy(
                     isRunning = true,
@@ -111,14 +140,37 @@ class BridgeHttpServer(
                 while (isActive && !socket.isClosed) {
                     try {
                         val client = socket.accept()
-                        client.tcpNoDelay = true
-                        client.soTimeout = 30_000
-                        launch { handleClient(client) }
+                        val telemetry = socPerformanceMonitor.telemetry.value
+                        val tcpBufBytes = (telemetry.resolvedTcpBufferKb * 1024).coerceIn(65_536, 1_048_576)
+                        runCatching {
+                            client.tcpNoDelay = true
+                            client.soTimeout = 30_000
+                            client.sendBufferSize = tcpBufBytes
+                            client.receiveBufferSize = (tcpBufBytes / 2).coerceIn(65_536, 524_288)
+                            // IPTOS_LOWDELAY (0x10) | IPTOS_THROUGHPUT (0x08) for responsive LAN TV streaming
+                            client.trafficClass = 0x18
+                        }
+                        launch(workloadCoordinator.tvStreamDispatcher) { handleClient(client) }
                     } catch (e: IOException) {
                         if (!socket.isClosed) {
                             _stats.update { it.copy(lastError = e.message) }
+                            diagnostics?.record(
+                                level = DiagnosticLogLevel.ERROR,
+                                category = DiagnosticLogCategory.SERVER,
+                                message = "Server accept loop interrupted: ${e.message}",
+                                throwable = e,
+                                flushImmediately = true
+                            )
                         }
                         break
+                    } catch (t: Throwable) {
+                        diagnostics?.record(
+                            level = DiagnosticLogLevel.ERROR,
+                            category = DiagnosticLogCategory.SERVER,
+                            message = "Suppressed error while accepting TV socket",
+                            throwable = t,
+                            flushImmediately = true
+                        )
                     }
                 }
             }
@@ -128,11 +180,18 @@ class BridgeHttpServer(
                     pruneExpiredClientsAndPublish()
                 }
             }
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
+            diagnostics?.record(
+                level = DiagnosticLogLevel.ERROR,
+                category = DiagnosticLogCategory.SERVER,
+                message = "Cannot bind HTTP port $port",
+                throwable = t,
+                flushImmediately = true
+            )
             _stats.update {
                 it.copy(
                     isRunning = false,
-                    lastError = "Cannot bind port $port: ${e.message}"
+                    lastError = "Cannot bind port $port: ${t.message}"
                 )
             }
         }
@@ -147,6 +206,8 @@ class BridgeHttpServer(
         clientReaperJob = null
         connectedClientsMap.clear()
         activeConnections.set(0)
+        activeMediaStreams.set(0)
+        socPerformanceMonitor.setActiveTvStreamCount(0)
         _stats.update {
             it.copy(
                 isRunning = false,
@@ -198,9 +259,12 @@ class BridgeHttpServer(
         var diagnosis = "OK"
         var isError = false
 
+        var isMediaRoute = false
         try {
             val input = BufferedInputStream(socket.getInputStream())
-            val output = BufferedOutputStream(socket.getOutputStream(), 65_536)
+            val outBufBytes = (socPerformanceMonitor.telemetry.value.resolvedStreamChunkKb * 1024)
+                .coerceIn(32_768, 262_144)
+            val output = BufferedOutputStream(socket.getOutputStream(), outBufBytes)
 
             val requestLine = readAsciiLine(input) ?: return
             val parts = requestLine.split(" ")
@@ -250,6 +314,15 @@ class BridgeHttpServer(
             val queryParams = parseQueryParams(rawQuery)
             val config = repository.getConfig()
             val sendBody = method != "HEAD"
+
+            isMediaRoute = sendBody && (
+                path.startsWith("/stream/") ||
+                    path.startsWith("/proxy") ||
+                    (isBitTorrentInfoHashRoute(path) && !path.endsWith("/create") && !path.endsWith("/stats.json") && !path.endsWith("/remove") && !path.endsWith("/destroy"))
+                )
+            if (isMediaRoute) {
+                socPerformanceMonitor.setActiveTvStreamCount(activeMediaStreams.incrementAndGet())
+            }
 
             if (isRemoteClient) {
                 recordClientRequest(
@@ -557,6 +630,10 @@ class BridgeHttpServer(
                         config = config,
                         output = output,
                         downstreamLimitMbpsProvider = { downstreamLimitMbps.get() },
+                        streamChunkBytesProvider = {
+                            (socPerformanceMonitor.telemetry.value.resolvedStreamChunkKb * 1024)
+                                .coerceIn(32_768, 262_144)
+                        },
                         isServerAlive = { serverSocket != null }
                     )
                     statusCode = res.statusCode
@@ -583,21 +660,41 @@ class BridgeHttpServer(
                 statusCode = 502
                 isError = true
                 diagnosis = "Stream I/O error: ${e.message ?: "Upstream unreachable"}"
+                diagnostics?.record(
+                    level = DiagnosticLogLevel.WARN,
+                    category = DiagnosticLogCategory.SERVER,
+                    message = "TV stream I/O error on $method $rawTarget",
+                    detail = "client=$clientIp range=$rangeHeader",
+                    throwable = e
+                )
             }
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             statusCode = 500
             isError = true
-            diagnosis = "Bridge error: ${e.message ?: "Unexpected failure"}"
+            diagnosis = "Bridge error: ${t.message ?: t.javaClass.simpleName}"
+            diagnostics?.record(
+                level = DiagnosticLogLevel.ERROR,
+                category = DiagnosticLogCategory.SERVER,
+                message = "Recovered from fatal handler error on $method $rawTarget",
+                detail = "client=$clientIp range=$rangeHeader",
+                throwable = t,
+                flushImmediately = true
+            )
         } finally {
             runCatching { socket.close() }
+            if (isMediaRoute) {
+                socPerformanceMonitor.setActiveTvStreamCount(
+                    activeMediaStreams.decrementAndGet().coerceAtLeast(0)
+                )
+            }
             val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
             val remaining = activeConnections.decrementAndGet().coerceAtLeast(0)
-            if (isRemoteClient) {
-                recordClientSocketClosed(clientIp)
-            }
             totalRequests.incrementAndGet()
             totalBytesServed.addAndGet(bytesWritten)
             val bps = if (bytesWritten > 0) (bytesWritten * 1000L) / elapsedMs else 0L
+            if (isRemoteClient) {
+                recordClientSocketClosed(clientIp, bytesWritten, bps)
+            }
             publishLiveCounters(bps)
 
             val wasMediaStream = rawTarget.startsWith("/stream/") ||
@@ -738,15 +835,21 @@ class BridgeHttpServer(
         val activeCapMbps = downstreamLimitMbps.get()
         RandomAccessFile(file, "r").use { raf ->
             raf.seek(start)
-            val buffer = ByteArray(StreamRateLimiter.WRITE_CHUNK_BYTES)
-            var remaining = length
-            while (remaining > 0) {
-                val read = raf.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                if (read <= 0) break
-                rateLimiter.acquire(read)
-                output.write(buffer, 0, read)
-                remaining -= read
-                sent += read
+            val chunkBytes = (socPerformanceMonitor.telemetry.value.resolvedStreamChunkKb * 1024)
+                .coerceIn(32_768, 262_144)
+            val buffer = workloadCoordinator.borrowBuffer(chunkBytes)
+            try {
+                var remaining = length
+                while (remaining > 0) {
+                    val read = raf.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (read <= 0) break
+                    rateLimiter.acquire(read)
+                    output.write(buffer, 0, read)
+                    remaining -= read
+                    sent += read
+                }
+            } finally {
+                workloadCoordinator.releaseBuffer(buffer)
             }
         }
         output.flush()
@@ -798,15 +901,21 @@ class BridgeHttpServer(
             val activeCapMbps = downstreamLimitMbps.get()
             FileInputStream(descriptor.fileDescriptor).use { fis ->
                 fis.channel.position(descriptor.startOffset + start)
-                val buffer = ByteArray(StreamRateLimiter.WRITE_CHUNK_BYTES)
-                var remaining = length
-                while (remaining > 0) {
-                    val read = fis.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                    if (read <= 0) break
-                    rateLimiter.acquire(read)
-                    output.write(buffer, 0, read)
-                    remaining -= read
-                    sent += read
+                val chunkBytes = (socPerformanceMonitor.telemetry.value.resolvedStreamChunkKb * 1024)
+                    .coerceIn(32_768, 262_144)
+                val buffer = workloadCoordinator.borrowBuffer(chunkBytes)
+                try {
+                    var remaining = length
+                    while (remaining > 0) {
+                        val read = fis.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (read <= 0) break
+                        rateLimiter.acquire(read)
+                        output.write(buffer, 0, read)
+                        remaining -= read
+                        sent += read
+                    }
+                } finally {
+                    workloadCoordinator.releaseBuffer(buffer)
                 }
             }
             output.flush()
@@ -902,10 +1011,12 @@ class BridgeHttpServer(
             val bytesAvailableInBlock = chunkResult.bytes.size - offsetInBlock
             val toWrite = minOf(bytesLeftInRange, bytesAvailableInBlock)
 
+            val telemetry = socPerformanceMonitor.telemetry.value
+            val writeChunk = (telemetry.resolvedStreamChunkKb * 1024).coerceIn(32_768, 262_144)
             var blockPos = offsetInBlock
             var remainingInBlock = toWrite
             while (remainingInBlock > 0) {
-                val slice = minOf(remainingInBlock, StreamRateLimiter.WRITE_CHUNK_BYTES)
+                val slice = minOf(remainingInBlock, writeChunk)
                 rateLimiter.acquire(slice)
                 output.write(chunkResult.bytes, blockPos, slice)
                 blockPos += slice
@@ -915,10 +1026,12 @@ class BridgeHttpServer(
             }
             output.flush()
 
-            // Read-ahead prefetch next 2 MB block in background for stutter-free TV streaming
-            if (config.readAheadMb >= 4) {
+            // Read-ahead prefetch next 2 MB block on lower-priority background lane
+            if (telemetry.resolvedReadAheadMb >= 4) {
                 val prefetchIdx = blockIdx + 1
-                scope.launch { diskRangeCache.prefetchNextBlockAsync(meta, prefetchIdx, config, extraHeaders) }
+                scope.launch(workloadCoordinator.backgroundDispatcher) {
+                    diskRangeCache.prefetchNextBlockAsync(meta, prefetchIdx, config, extraHeaders)
+                }
             }
         }
 
@@ -1378,6 +1491,29 @@ class BridgeHttpServer(
         }
     }
 
+    private fun inferClientAppTag(userAgent: String?, path: String, existingTag: String?): String {
+        val ua = userAgent.orEmpty()
+        val detected = when {
+            ua.contains("Stremio", ignoreCase = true) -> "Stremio"
+            ua.contains("Nuvio", ignoreCase = true) -> "Nuvio"
+            path == "/settings" || path == "/device-info" || path == "/capabilities" ||
+                isBitTorrentInfoHashRoute(path) -> {
+                if (existingTag == "Nuvio") "Nuvio" else "Stremio"
+            }
+            path == "/manifest.json" || path.startsWith("/catalog/") || path.startsWith("/meta/") -> {
+                existingTag?.takeIf { it == "Stremio" || it == "Nuvio" } ?: "Stremio / Nuvio"
+            }
+            ua.contains("Tizen", ignoreCase = true) || ua.contains("Samsung", ignoreCase = true) -> "Tizen TV"
+            ua.contains("Web0S", ignoreCase = true) || ua.contains("webOS", ignoreCase = true) -> "webOS TV"
+            ua.contains("AppleTV", ignoreCase = true) || ua.contains("AppleCoreMedia", ignoreCase = true) -> "Apple TV"
+            ua.contains("ExoPlayer", ignoreCase = true) || ua.contains("AndroidTV", ignoreCase = true) -> "Android TV"
+            ua.contains("VLC", ignoreCase = true) -> "VLC"
+            ua.contains("Kodi", ignoreCase = true) -> "Kodi"
+            else -> null
+        }
+        return detected ?: existingTag?.takeIf { it != "TV" } ?: "TV"
+    }
+
     private fun recordClientSocketOpened(ip: String) {
         val now = System.currentTimeMillis()
         connectedClientsMap.compute(ip) { _, prev ->
@@ -1385,6 +1521,7 @@ class BridgeHttpServer(
                 ClientSession(
                     ip = ip,
                     deviceLabel = "Smart TV",
+                    clientAppTag = "TV",
                     lastActivity = "Connected",
                     lastSeenMs = now,
                     openSockets = 1
@@ -1402,23 +1539,36 @@ class BridgeHttpServer(
         val now = System.currentTimeMillis()
         connectedClientsMap.compute(ip) { _, prev ->
             val label = inferDeviceLabel(userAgent, prev?.deviceLabel)
+            val appTag = inferClientAppTag(userAgent, path, prev?.clientAppTag)
             val activity = inferActivityLabel(path)
             ClientSession(
                 ip = ip,
                 deviceLabel = label,
+                clientAppTag = appTag,
                 lastActivity = activity,
                 lastSeenMs = now,
-                openSockets = (prev?.openSockets ?: 1).coerceAtLeast(1)
+                openSockets = (prev?.openSockets ?: 1).coerceAtLeast(1),
+                currentThroughputBps = prev?.currentThroughputBps ?: 0L,
+                totalBytesSent = prev?.totalBytesSent ?: 0L,
+                requestCount = (prev?.requestCount ?: 0L) + 1L
             )
         }
     }
 
-    private fun recordClientSocketClosed(ip: String) {
+    private fun recordClientSocketClosed(ip: String, bytesSent: Long, measuredBps: Long) {
         val now = System.currentTimeMillis()
         connectedClientsMap.computeIfPresent(ip) { _, prev ->
+            val nextSockets = (prev.openSockets - 1).coerceAtLeast(0)
+            val nextThroughput = when {
+                measuredBps > 0L -> measuredBps
+                nextSockets > 0 -> prev.currentThroughputBps
+                else -> 0L
+            }
             prev.copy(
                 lastSeenMs = now,
-                openSockets = (prev.openSockets - 1).coerceAtLeast(0)
+                openSockets = nextSockets,
+                currentThroughputBps = nextThroughput,
+                totalBytesSent = prev.totalBytesSent + bytesSent.coerceAtLeast(0L)
             )
         }
     }
@@ -1445,12 +1595,17 @@ class BridgeHttpServer(
             .filter { it.openSockets > 0 || (now - it.lastSeenMs) <= CLIENT_SESSION_TTL_MS }
             .sortedByDescending { it.lastSeenMs }
             .map {
+                val isRecentBurst = (now - it.lastSeenMs) <= 8_000L
                 ConnectedTvClient(
                     ip = it.ip,
                     deviceLabel = it.deviceLabel,
+                    clientAppTag = it.clientAppTag,
                     lastActivity = it.lastActivity,
                     lastSeenMs = it.lastSeenMs,
-                    isStreamingNow = it.openSockets > 0
+                    isStreamingNow = it.openSockets > 0,
+                    currentThroughputBps = if (it.openSockets > 0 || isRecentBurst) it.currentThroughputBps else 0L,
+                    totalBytesSent = it.totalBytesSent,
+                    requestCount = it.requestCount
                 )
             }
     }

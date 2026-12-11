@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.BufferSizePreset
 import com.example.data.model.CodecFilterConfig
+import com.example.data.model.ThermalGuardMode
 import com.example.data.model.TvProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -32,6 +34,12 @@ class SettingsRepository(private val context: Context) {
         val AUTO_TRANSCODE_ON_PROBE = booleanPreferencesKey("auto_transcode_on_probe")
         val LEGACY_HLS_STRICT_MP4 = booleanPreferencesKey("legacy_hls_strict_mp4")
         val SOC_TWEAK_MODE = stringPreferencesKey("soc_tweak_mode")
+        val THERMAL_GUARD_MODE = stringPreferencesKey("thermal_guard_mode")
+        val BUFFER_SIZE_PRESET = stringPreferencesKey("buffer_size_preset")
+        val HDR_TO_SDR_TONE_MAP = booleanPreferencesKey("hdr_to_sdr_tone_map")
+        val TURBO_CODEC_RATE = booleanPreferencesKey("turbo_codec_rate")
+        val ADAPTIVE_WORKLOAD = booleanPreferencesKey("adaptive_workload")
+        val HIGH_THROUGHPUT_TCP = booleanPreferencesKey("high_throughput_tcp")
         val USE_SOFTWARE_ENCODER = booleanPreferencesKey("use_software_encoder")
         val ENABLE_DIRTY_FRAG = booleanPreferencesKey("enable_dirty_frag")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
@@ -68,6 +76,12 @@ class SettingsRepository(private val context: Context) {
             autoTranscodeOnProbe = prefs[Keys.AUTO_TRANSCODE_ON_PROBE] ?: default.autoTranscodeOnProbe,
             legacyHlsStrictMp4 = prefs[Keys.LEGACY_HLS_STRICT_MP4] ?: default.legacyHlsStrictMp4,
             socTweakMode = com.example.data.model.SocTweakMode.fromId(prefs[Keys.SOC_TWEAK_MODE]),
+            thermalGuardMode = ThermalGuardMode.fromId(prefs[Keys.THERMAL_GUARD_MODE]),
+            bufferSizePreset = BufferSizePreset.fromId(prefs[Keys.BUFFER_SIZE_PRESET]),
+            hdrToSdrToneMapEnabled = prefs[Keys.HDR_TO_SDR_TONE_MAP] ?: default.hdrToSdrToneMapEnabled,
+            turboCodecOperatingRate = prefs[Keys.TURBO_CODEC_RATE] ?: default.turboCodecOperatingRate,
+            adaptiveWorkloadScheduler = prefs[Keys.ADAPTIVE_WORKLOAD] ?: default.adaptiveWorkloadScheduler,
+            highThroughputTcpEnabled = prefs[Keys.HIGH_THROUGHPUT_TCP] ?: default.highThroughputTcpEnabled,
             useSoftwareEncoder = prefs[Keys.USE_SOFTWARE_ENCODER] ?: default.useSoftwareEncoder,
             enableDirtyFrag = prefs[Keys.ENABLE_DIRTY_FRAG] ?: default.enableDirtyFrag,
             appLanguage = com.example.data.model.AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE]),
@@ -124,6 +138,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.AUTO_TRANSCODE_ON_PROBE] = updated.autoTranscodeOnProbe
             prefs[Keys.LEGACY_HLS_STRICT_MP4] = updated.legacyHlsStrictMp4
             prefs[Keys.SOC_TWEAK_MODE] = updated.socTweakMode.id
+            prefs[Keys.THERMAL_GUARD_MODE] = updated.thermalGuardMode.id
+            prefs[Keys.BUFFER_SIZE_PRESET] = updated.bufferSizePreset.id
+            prefs[Keys.HDR_TO_SDR_TONE_MAP] = updated.hdrToSdrToneMapEnabled
+            prefs[Keys.TURBO_CODEC_RATE] = updated.turboCodecOperatingRate
+            prefs[Keys.ADAPTIVE_WORKLOAD] = updated.adaptiveWorkloadScheduler
+            prefs[Keys.HIGH_THROUGHPUT_TCP] = updated.highThroughputTcpEnabled
             prefs[Keys.USE_SOFTWARE_ENCODER] = updated.useSoftwareEncoder
             prefs[Keys.ENABLE_DIRTY_FRAG] = updated.enableDirtyFrag
             prefs[Keys.APP_LANGUAGE] = updated.appLanguage.code

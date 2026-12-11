@@ -134,12 +134,138 @@ enum class SocTweakMode(
     }
 }
 
+enum class ThermalGuardMode(
+    val id: String,
+    val label: String,
+    val shortBadge: String,
+    val detail: String
+) {
+    SMART_GUARD(
+        id = "smart_guard",
+        label = "Smart Guard",
+        shortBadge = "SMART GUARD",
+        detail = "Runs full speed while cool; smoothly adapts P2P peers, operating rate, and buffers when warm."
+    ),
+    MAX_PERFORMANCE(
+        id = "max_performance",
+        label = "Max Perf",
+        shortBadge = "MAX PERF",
+        detail = "Holds maximum SoC clock priority, P2P concurrency, and full TCP buffer size without throttling."
+    ),
+    COOL_QUIET(
+        id = "cool_quiet",
+        label = "Cool & Quiet",
+        shortBadge = "COOL MODE",
+        detail = "Caps encoder operating rate, AIO threads, and peer burst to keep the phone cool during long movies."
+    );
+
+    companion object {
+        fun fromId(id: String?): ThermalGuardMode = entries.firstOrNull { it.id == id } ?: SMART_GUARD
+    }
+}
+
+enum class BufferSizePreset(
+    val id: String,
+    val label: String,
+    val tcpBufferKb: Int,
+    val streamChunkKb: Int,
+    val recommendedReadAheadMb: Int
+) {
+    AUTO(
+        id = "auto",
+        label = "Auto",
+        tcpBufferKb = 512,
+        streamChunkKb = 64,
+        recommendedReadAheadMb = 16
+    ),
+    KB_64(
+        id = "64k",
+        label = "64 KB",
+        tcpBufferKb = 64,
+        streamChunkKb = 32,
+        recommendedReadAheadMb = 4
+    ),
+    KB_256(
+        id = "256k",
+        label = "256 KB",
+        tcpBufferKb = 256,
+        streamChunkKb = 64,
+        recommendedReadAheadMb = 8
+    ),
+    KB_512(
+        id = "512k",
+        label = "512 KB",
+        tcpBufferKb = 512,
+        streamChunkKb = 128,
+        recommendedReadAheadMb = 16
+    ),
+    MB_1(
+        id = "1m",
+        label = "1 MB",
+        tcpBufferKb = 1024,
+        streamChunkKb = 256,
+        recommendedReadAheadMb = 24
+    );
+
+    companion object {
+        fun fromId(id: String?): BufferSizePreset = entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
+enum class ThermalSeverity(val label: String) {
+    COOL("COOL"),
+    LIGHT("WARM"),
+    MODERATE("MODERATE"),
+    SEVERE("HOT"),
+    CRITICAL("CRITICAL")
+}
+
 data class DetectedSocInfo(
     val detectedVendor: SocTweakMode,
     val chipsetName: String,
     val manufacturer: String,
-    val preferredHwEncoderName: String?
+    val preferredHwEncoderName: String?,
+    val architectureTag: String = "Android HW",
+    val cpuCoreCount: Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(2),
+    val hasHwAvcEncoder: Boolean = preferredHwEncoderName != null,
+    val hasHwHevcDecoder: Boolean = false,
+    val hasHwAv1Decoder: Boolean = false,
+    val hasHwVp9Decoder: Boolean = false,
+    val supportsHdrToneMap: Boolean = false,
+    val preferredHwHevcDecoderName: String? = null
 )
+
+data class SocPerformanceTelemetry(
+    val thermalSeverity: ThermalSeverity = ThermalSeverity.COOL,
+    val thermalHeadroom: Float? = null,
+    val batteryTempC: Float = 0f,
+    val availableRamMb: Int = 0,
+    val isLowMemory: Boolean = false,
+    val wifiFrequencyMhz: Int = 0,
+    val wifiLinkSpeedMbps: Int = 0,
+    val wifiLowLatencyLockHeld: Boolean = false,
+    val resolvedBufferTier: BufferSizePreset = BufferSizePreset.KB_512,
+    val resolvedTcpBufferKb: Int = 512,
+    val resolvedStreamChunkKb: Int = 64,
+    val resolvedReadAheadMb: Int = 16,
+    val bufferResolutionReason: String = "Auto · Balanced 512 KB",
+    val effectiveP2pAioThreads: Int = 4,
+    val effectiveP2pMaxConnections: Int = 60,
+    val effectiveCodecOperatingRateFps: Int = 60,
+    val adpfSupported: Boolean = false,
+    val tvPriorityActive: Boolean = false,
+    val isThermalThrottling: Boolean = false,
+    val guardStatusSummary: String = "Cool · Full SoC speed active",
+    val lastUpdatedMs: Long = 0L
+) {
+    val wifiBandLabel: String
+        get() = when {
+            wifiFrequencyMhz >= 5925 -> "6 GHz"
+            wifiFrequencyMhz >= 4900 -> "5 GHz"
+            wifiFrequencyMhz >= 2400 -> "2.4 GHz"
+            else -> "LAN"
+        }
+}
 
 enum class AppLanguage(
     val code: String,
@@ -216,6 +342,12 @@ data class CodecFilterConfig(
     val autoTranscodeOnProbe: Boolean = true,
     val legacyHlsStrictMp4: Boolean = true,
     val socTweakMode: SocTweakMode = SocTweakMode.AUTO,
+    val thermalGuardMode: ThermalGuardMode = ThermalGuardMode.SMART_GUARD,
+    val bufferSizePreset: BufferSizePreset = BufferSizePreset.AUTO,
+    val hdrToSdrToneMapEnabled: Boolean = true,
+    val turboCodecOperatingRate: Boolean = true,
+    val adaptiveWorkloadScheduler: Boolean = true,
+    val highThroughputTcpEnabled: Boolean = true,
     val useSoftwareEncoder: Boolean = false,
     val enableDirtyFrag: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.AUTO,
@@ -263,9 +395,13 @@ data class MediaProbeResult(
 data class ConnectedTvClient(
     val ip: String,
     val deviceLabel: String,
+    val clientAppTag: String = "TV",
     val lastActivity: String,
     val lastSeenMs: Long,
-    val isStreamingNow: Boolean = false
+    val isStreamingNow: Boolean = false,
+    val currentThroughputBps: Long = 0L,
+    val totalBytesSent: Long = 0L,
+    val requestCount: Long = 0L
 )
 
 data class ServerStats(
@@ -340,6 +476,36 @@ data class TorrentFileEntry(
     val isVideo: Boolean
 )
 
+enum class PieceBinState {
+    EMPTY,
+    PARTIAL,
+    READY,
+    PRIORITIZED
+}
+
+data class TorrentPeerSnapshot(
+    val endpoint: String,
+    val clientName: String,
+    val downloadRateBps: Long = 0L,
+    val uploadRateBps: Long = 0L,
+    val totalDownloadedBytes: Long = 0L,
+    val totalUploadedBytes: Long = 0L,
+    val progressPercent: Int = 0,
+    val isSeeder: Boolean = false
+)
+
+data class TorrentPieceTelemetry(
+    val piecesCompleted: Int = 0,
+    val totalPieces: Int = 0,
+    val pieceLengthBytes: Int = 0,
+    val firstFilePiece: Int = 0,
+    val lastFilePiece: Int = 0,
+    val readAheadStartPiece: Int = 0,
+    val readAheadEndPiece: Int = 0,
+    val shareRatio: Float = 0f,
+    val pieceMapBins: List<PieceBinState> = emptyList()
+)
+
 data class TorrentSwarmUiState(
     val infoHash: String,
     val displayName: String,
@@ -355,7 +521,9 @@ data class TorrentSwarmUiState(
     val totalUploadedBytes: Long = 0L,
     val activeStreamReaders: Int = 0,
     val lastAccessedMs: Long = 0L,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val pieceTelemetry: TorrentPieceTelemetry = TorrentPieceTelemetry(),
+    val peers: List<TorrentPeerSnapshot> = emptyList()
 )
 
 data class TorrentEngineStatus(
@@ -364,6 +532,12 @@ data class TorrentEngineStatus(
     val activeSwarmCount: Int = 0,
     val totalDownloadRateBps: Long = 0L,
     val totalUploadRateBps: Long = 0L,
+    val totalDownloadedBytes: Long = 0L,
+    val totalUploadedBytes: Long = 0L,
+    val totalConnectedPeers: Int = 0,
+    val totalConnectedSeeders: Int = 0,
+    val totalPiecesCompleted: Int = 0,
+    val totalPiecesCount: Int = 0,
     val cacheBytes: Long = 0L,
     val nativeLibraryAvailable: Boolean = true,
     val lastError: String? = null

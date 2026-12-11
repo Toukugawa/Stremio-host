@@ -73,16 +73,21 @@ import com.example.data.db.BridgedMediaEntity
 import com.example.data.model.CodecFilterConfig
 import com.example.data.model.ConnectedTvClient
 import com.example.data.model.ServerStats
+import com.example.data.model.SocPerformanceTelemetry
 import com.example.data.model.TorrentEngineStatus
 import com.example.data.model.TorrentSwarmUiState
 import com.example.media.CodecInspector
 import com.example.ui.components.ActiveP2pSwarmCard
+import com.example.ui.components.BeginnerLearnMoreTip
 import com.example.ui.components.EndpointCopyRow
 import com.example.ui.components.MetricTile
 import com.example.ui.components.StatusPill
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.formatBytes
 import com.example.ui.components.formatThroughput
+import com.example.ui.components.localizeClientActivity
+import com.example.ui.components.localizedBadge
+import com.example.ui.components.localizedTitle
 import com.example.ui.components.shareUrl
 import com.example.ui.components.tr
 import com.example.ui.theme.MonoFontFamily
@@ -91,6 +96,7 @@ import com.example.ui.theme.MonoFontFamily
 fun ServerHubScreen(
     stats: ServerStats,
     config: CodecFilterConfig,
+    socTelemetry: SocPerformanceTelemetry,
     activeSwarms: List<TorrentSwarmUiState>,
     torrentEngineStatus: TorrentEngineStatus,
     recentMedia: List<BridgedMediaEntity>,
@@ -109,9 +115,11 @@ fun ServerHubScreen(
     onSelectTorrentFile: (String, Int) -> Unit,
     onRemoveTorrentSwarm: (String) -> Unit,
     onNavigateToBridge: () -> Unit,
+    onNavigateToDiagnostics: () -> Unit,
     onNotify: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val copiedTemplate = tr(R.string.toast_copied_item, "%s")
 
     val videoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -150,6 +158,7 @@ fun ServerHubScreen(
                     ServerHeroCard(
                         stats = stats,
                         config = config,
+                        socTelemetry = socTelemetry,
                         pulseAlpha = pulseAlpha,
                         isDarkTheme = isDarkTheme,
                         onToggleServer = onToggleServer,
@@ -162,7 +171,8 @@ fun ServerHubScreen(
                     item {
                         ConnectedTvClientsCard(
                             clients = stats.connectedClients,
-                            pulseAlpha = pulseAlpha
+                            pulseAlpha = pulseAlpha,
+                            onOpenDiagnostics = onNavigateToDiagnostics
                         )
                     }
                 }
@@ -192,9 +202,9 @@ fun ServerHubScreen(
                     EndpointsSection(
                         stats = stats,
                         p2pLive = torrentEngineStatus.isRunning,
-                        onCopy = { label, url, toast ->
+                        onCopy = { label, url ->
                             copyToClipboard(context, label, url)
-                            onNotify(toast)
+                            onNotify(copiedTemplate.replace("%s", label))
                         },
                         onShare = { title, url -> shareUrl(context, title, url) }
                     )
@@ -214,9 +224,10 @@ fun ServerHubScreen(
                             onSelectFile = { fileIdx -> onSelectTorrentFile(swarm.infoHash, fileIdx) },
                             onCopyTvUrl = { tvUrl ->
                                 copyToClipboard(context, swarm.displayName, tvUrl)
-                                onNotify("Copied P2P TV stream URL for ${swarm.displayName}")
+                                onNotify(copiedTemplate.replace("%s", swarm.displayName))
                             },
-                            onRemoveSwarm = { onRemoveTorrentSwarm(swarm.infoHash) }
+                            onRemoveSwarm = { onRemoveTorrentSwarm(swarm.infoHash) },
+                            onOpenFullTelemetry = onNavigateToDiagnostics
                         )
                     }
                 }
@@ -230,7 +241,7 @@ fun ServerHubScreen(
                             baseUrl = stats.baseUrl,
                             onCopy = { url ->
                                 copyToClipboard(context, item.title, url)
-                                onNotify("Copied TV stream link for ${item.title}")
+                                onNotify(copiedTemplate.replace("%s", item.title))
                             }
                         )
                     }
@@ -248,6 +259,7 @@ fun ServerHubScreen(
                 ServerHeroCard(
                     stats = stats,
                     config = config,
+                    socTelemetry = socTelemetry,
                     pulseAlpha = pulseAlpha,
                     isDarkTheme = isDarkTheme,
                     onToggleServer = onToggleServer,
@@ -260,7 +272,8 @@ fun ServerHubScreen(
                 item {
                     ConnectedTvClientsCard(
                         clients = stats.connectedClients,
-                        pulseAlpha = pulseAlpha
+                        pulseAlpha = pulseAlpha,
+                        onOpenDiagnostics = onNavigateToDiagnostics
                     )
                 }
             }
@@ -279,9 +292,10 @@ fun ServerHubScreen(
                         onSelectFile = { fileIdx -> onSelectTorrentFile(swarm.infoHash, fileIdx) },
                         onCopyTvUrl = { tvUrl ->
                             copyToClipboard(context, swarm.displayName, tvUrl)
-                            onNotify("Copied P2P TV stream URL for ${swarm.displayName}")
+                            onNotify(copiedTemplate.replace("%s", swarm.displayName))
                         },
-                        onRemoveSwarm = { onRemoveTorrentSwarm(swarm.infoHash) }
+                        onRemoveSwarm = { onRemoveTorrentSwarm(swarm.infoHash) },
+                        onOpenFullTelemetry = onNavigateToDiagnostics
                     )
                 }
             }
@@ -289,9 +303,9 @@ fun ServerHubScreen(
                 EndpointsSection(
                     stats = stats,
                     p2pLive = torrentEngineStatus.isRunning,
-                    onCopy = { label, url, toast ->
+                    onCopy = { label, url ->
                         copyToClipboard(context, label, url)
-                        onNotify(toast)
+                        onNotify(copiedTemplate.replace("%s", label))
                     },
                     onShare = { title, url -> shareUrl(context, title, url) }
                 )
@@ -316,7 +330,7 @@ fun ServerHubScreen(
                         baseUrl = stats.baseUrl,
                         onCopy = { url ->
                             copyToClipboard(context, item.title, url)
-                            onNotify("Copied TV stream link for ${item.title}")
+                            onNotify(copiedTemplate.replace("%s", item.title))
                         }
                     )
                 }
@@ -330,6 +344,7 @@ fun ServerHubScreen(
 private fun ServerHeroCard(
     stats: ServerStats,
     config: CodecFilterConfig,
+    socTelemetry: SocPerformanceTelemetry,
     pulseAlpha: Float,
     isDarkTheme: Boolean,
     onToggleServer: () -> Unit,
@@ -430,15 +445,22 @@ private fun ServerHeroCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        AnimatedVisibility(visible = socTelemetry.isThermalThrottling) {
+                            StatusPill(
+                                text = tr(R.string.badge_thermal_guard),
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        }
                         if (config.downstreamLimitMbps > 0) {
                             StatusPill(
-                                text = "CAP ${config.downstreamLimitMbps}M",
+                                text = tr(R.string.badge_cap_mbps, config.downstreamLimitMbps),
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.secondary
                             )
                         }
                         StatusPill(
-                            text = config.tvProfile.badge,
+                            text = config.tvProfile.localizedBadge(),
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.primary
                         )
@@ -448,7 +470,7 @@ private fun ServerHeroCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Refresh LAN IP",
+                                contentDescription = tr(R.string.cd_refresh_network),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -592,7 +614,7 @@ private fun TelemetryGrid(stats: ServerStats) {
         ) {
             MetricTile(
                 label = tr(R.string.metric_cache_hit),
-                value = "${stats.cacheHitRatioPercent}% (${stats.totalRequestsServed} req)",
+                value = tr(R.string.metric_requests_short, stats.cacheHitRatioPercent, stats.totalRequestsServed),
                 accent = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
@@ -609,7 +631,8 @@ private fun TelemetryGrid(stats: ServerStats) {
 @Composable
 private fun ConnectedTvClientsCard(
     clients: List<ConnectedTvClient>,
-    pulseAlpha: Float
+    pulseAlpha: Float,
+    onOpenDiagnostics: () -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -634,7 +657,8 @@ private fun ConnectedTvClientsCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Tv,
@@ -645,14 +669,27 @@ private fun ConnectedTvClientsCard(
                     Text(
                         text = tr(R.string.section_connected_tvs, clients.size),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                StatusPill(
-                    text = tr(R.string.client_badge_live),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.tertiary
-                )
+                TextButton(
+                    onClick = onOpenDiagnostics,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.testTag("connected_clients_diagnostics_btn")
+                ) {
+                    Text(
+                        text = tr(R.string.action_view_peers_pieces),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
 
             clients.forEach { client ->
@@ -681,16 +718,26 @@ private fun ConnectedTvClientsCard(
                                     .background(MaterialTheme.colorScheme.tertiary)
                             )
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = client.deviceLabel,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    StatusPill(
+                                        text = client.clientAppTag,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 Text(
-                                    text = client.deviceLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = client.ip,
+                                    text = "${client.ip} · ↑ ${formatThroughput(client.currentThroughputBps)}",
                                     fontFamily = MonoFontFamily,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -700,7 +747,7 @@ private fun ConnectedTvClientsCard(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         StatusPill(
-                            text = client.lastActivity.uppercase(),
+                            text = localizeClientActivity(client.lastActivity),
                             containerColor = if (client.isStreamingNow) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {
@@ -723,9 +770,13 @@ private fun ConnectedTvClientsCard(
 private fun EndpointsSection(
     stats: ServerStats,
     p2pLive: Boolean,
-    onCopy: (String, String, String) -> Unit,
+    onCopy: (String, String) -> Unit,
     onShare: (String, String) -> Unit
 ) {
+    val serverLabel = tr(R.string.endpoint_server_label)
+    val addonLabel = tr(R.string.endpoint_addon_label)
+    val webLabel = tr(R.string.endpoint_web_label)
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -740,14 +791,14 @@ private fun EndpointsSection(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p2pLive) {
                     StatusPill(
-                        text = "P2P LIVE",
+                        text = tr(R.string.badge_p2p_live),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.primary
                     )
                 }
                 if (stats.nsdRegistered) {
                     StatusPill(
-                        text = "mDNS LIVE",
+                        text = tr(R.string.badge_mdns_live),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.tertiary
                     )
@@ -755,30 +806,35 @@ private fun EndpointsSection(
             }
         }
 
+        BeginnerLearnMoreTip(
+            bodyRes = R.string.tip_endpoints_body,
+            testTag = "tip_endpoints"
+        )
+
         EndpointCopyRow(
-            label = tr(R.string.endpoint_server_label),
+            label = serverLabel,
             url = stats.baseUrl,
             hint = tr(R.string.endpoint_server_hint),
-            onCopy = { onCopy("StreamBridge Server", stats.baseUrl, "Copied Server URL: ${stats.baseUrl}") },
-            onShare = { onShare("StreamBridge Server URL", stats.baseUrl) },
+            onCopy = { onCopy(serverLabel, stats.baseUrl) },
+            onShare = { onShare(serverLabel, stats.baseUrl) },
             testTagPrefix = "endpoint_server"
         )
 
         EndpointCopyRow(
-            label = tr(R.string.endpoint_addon_label),
+            label = addonLabel,
             url = stats.stremioAddonUrl,
             hint = tr(R.string.endpoint_addon_hint),
-            onCopy = { onCopy("StreamBridge Addon", stats.stremioAddonUrl, "Copied Addon URL") },
-            onShare = { onShare("StreamBridge Addon URL", stats.stremioAddonUrl) },
+            onCopy = { onCopy(addonLabel, stats.stremioAddonUrl) },
+            onShare = { onShare(addonLabel, stats.stremioAddonUrl) },
             testTagPrefix = "endpoint_addon"
         )
 
         EndpointCopyRow(
-            label = tr(R.string.endpoint_web_label),
+            label = webLabel,
             url = stats.webPanelUrl,
             hint = tr(R.string.endpoint_web_hint),
-            onCopy = { onCopy("StreamBridge Web Panel", stats.webPanelUrl, "Copied Web Panel URL") },
-            onShare = { onShare("StreamBridge Web Control", stats.webPanelUrl) },
+            onCopy = { onCopy(webLabel, stats.webPanelUrl) },
+            onShare = { onShare(webLabel, stats.webPanelUrl) },
             testTagPrefix = "endpoint_web"
         )
     }
@@ -831,7 +887,7 @@ private fun QuickBridgeProbeCard(
                         )
                         Text(
                             text = if (config.autoTranscodeOnProbe) {
-                                tr(R.string.card_bridge_probe_auto_desc, config.tvProfile.title)
+                                tr(R.string.card_bridge_probe_auto_desc, config.tvProfile.localizedTitle())
                             } else {
                                 tr(R.string.card_bridge_probe_manual_desc)
                             },
@@ -843,18 +899,23 @@ private fun QuickBridgeProbeCard(
                 if (config.autoTranscodeOnProbe) {
                     Spacer(modifier = Modifier.width(8.dp))
                     StatusPill(
-                        text = "AUTO-TX",
+                        text = tr(R.string.badge_auto_tx),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
 
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_probe_body,
+                testTag = "tip_probe"
+            )
+
             OutlinedTextField(
                 value = urlInput,
                 onValueChange = onUrlInputChange,
                 label = { Text(tr(R.string.label_stream_url)) },
-                placeholder = { Text("https://example.com/movie_hevc_dts.mkv") },
+                placeholder = { Text(tr(R.string.placeholder_stream_url)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -866,7 +927,7 @@ private fun QuickBridgeProbeCard(
                 value = titleInput,
                 onValueChange = onTitleInputChange,
                 label = { Text(tr(R.string.label_display_title)) },
-                placeholder = { Text("Movie or Episode Name") },
+                placeholder = { Text(tr(R.string.placeholder_display_title)) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()

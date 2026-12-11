@@ -1,7 +1,11 @@
 package com.example.server
 
 import com.example.data.model.CodecFilterConfig
+import com.example.diagnostics.DiagnosticLogCategory
+import com.example.diagnostics.DiagnosticLogLevel
+import com.example.diagnostics.DiagnosticLogRecorder
 import com.example.media.TorrentStreamEngine
+import com.example.media.WorkloadCoordinator
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,7 +22,9 @@ import java.util.Locale
  * - GET/HEAD /:infoHash/:fileIdx (RFC 7233 HTTP 206 byte-range sequential streaming)
  */
 class TorrentHttpHandler(
-    private val torrentEngine: TorrentStreamEngine
+    private val torrentEngine: TorrentStreamEngine,
+    private val workloadCoordinator: WorkloadCoordinator,
+    private val diagnostics: DiagnosticLogRecorder? = null
 ) {
     data class P2pServeResult(
         val statusCode: Int,
@@ -38,6 +44,7 @@ class TorrentHttpHandler(
         config: CodecFilterConfig,
         output: OutputStream,
         downstreamLimitMbpsProvider: () -> Int,
+        streamChunkBytesProvider: () -> Int,
         isServerAlive: () -> Boolean
     ): P2pServeResult {
         val trimmed = path.removePrefix("/")
@@ -59,9 +66,21 @@ class TorrentHttpHandler(
         // 1. /:infoHash/create
         if (second == "create") {
             val trackers = extractTrackers(requestBody, rawQuery)
+            diagnostics?.record(
+                level = DiagnosticLogLevel.INFO,
+                category = DiagnosticLogCategory.P2P,
+                message = "TV requested P2P create for ${infoHash.take(8)} (${trackers.size} trackers)",
+                flushImmediately = true
+            )
             val started = torrentEngine.ensureTorrentStarted(infoHash, extraTrackers = trackers)
             if (!started) {
                 val err = torrentEngine.engineStatus.value.lastError ?: "Failed to initialize P2P swarm"
+                diagnostics?.record(
+                    level = DiagnosticLogLevel.ERROR,
+                    category = DiagnosticLogCategory.P2P,
+                    message = "P2P create failed for ${infoHash.take(8)}: $err",
+                    flushImmediately = true
+                )
                 return respondError(output, 503, "Service Unavailable", err, sendBody)
             }
             // Wait briefly for quick metadata resolution (non-fatal if still connecting to peers)
@@ -169,6 +188,12 @@ class TorrentHttpHandler(
             val firstReqAbsOffset = prepared.fileOffsetInTorrent + start
             val firstReqPiece = (firstReqAbsOffset / prepared.pieceLength).toInt()
                 .coerceIn(prepared.firstPiece, prepared.lastPiece)
+            diagnostics?.record(
+                level = DiagnosticLogLevel.INFO,
+                category = DiagnosticLogCategory.P2P,
+                message = "TV play request ${infoHash.take(8)}/#${prepared.fileIndex} · awaiting piece #$firstReqPiece (range=${rangeHeader ?: "full"})",
+                flushImmediately = true
+            )
             val firstPieceReady = torrentEngine.awaitPieceReady(
                 prepared = prepared,
                 pieceIndex = firstReqPiece,
@@ -179,6 +204,12 @@ class TorrentHttpHandler(
                 val peers = snap?.peers ?: 0
                 val progressPct = ((snap?.streamProgress ?: 0.0) * 100.0).toInt()
                 val msg = "Buffering P2P piece #$firstReqPiece for ${prepared.fileName} ($peers peers, $progressPct%) — TV will retry."
+                diagnostics?.record(
+                    level = DiagnosticLogLevel.WARN,
+                    category = DiagnosticLogCategory.P2P,
+                    message = msg,
+                    flushImmediately = true
+                )
                 val body = JSONObject()
                     .put("error", "buffering_first_piece")
                     .put("piece", firstReqPiece)
@@ -204,68 +235,78 @@ class TorrentHttpHandler(
                 isPartial = isPartial
             )
             output.flush()
+            diagnostics?.record(
+                level = DiagnosticLogLevel.INFO,
+                category = DiagnosticLogCategory.P2P,
+                message = "Piece #$firstReqPiece ready -> sent HTTP $code headers for ${prepared.fileName}",
+                flushImmediately = true
+            )
 
             val rateLimiter = StreamRateLimiter(
                 limitMbpsProvider = downstreamLimitMbpsProvider,
                 isActiveProvider = isServerAlive
             )
-            val buffer = ByteArray(StreamRateLimiter.WRITE_CHUNK_BYTES)
-            var currentPos = start
-            var remaining = length
+            val buffer = workloadCoordinator.borrowBuffer(streamChunkBytesProvider())
+            try {
+                var currentPos = start
+                var remaining = length
 
-            while (remaining > 0L && isServerAlive()) {
-                val absOffset = prepared.fileOffsetInTorrent + currentPos
-                val pieceIdx = (absOffset / prepared.pieceLength).toInt()
-                    .coerceIn(prepared.firstPiece, prepared.lastPiece)
+                while (remaining > 0L && isServerAlive()) {
+                    val absOffset = prepared.fileOffsetInTorrent + currentPos
+                    val pieceIdx = (absOffset / prepared.pieceLength).toInt()
+                        .coerceIn(prepared.firstPiece, prepared.lastPiece)
 
-                val pieceReady = torrentEngine.awaitPieceReady(
-                    prepared = prepared,
-                    pieceIndex = pieceIdx,
-                    timeoutMs = 45_000L
-                )
-                if (!pieceReady) {
-                    break
-                }
-
-                // Wait briefly for filesystem visibility right after the very first piece flushes
-                if (raf == null) {
-                    var waitTries = 0
-                    while (!prepared.localFile.exists() && waitTries < 30) {
-                        delay(50L)
-                        waitTries++
+                    val pieceReady = torrentEngine.awaitPieceReady(
+                        prepared = prepared,
+                        pieceIndex = pieceIdx,
+                        timeoutMs = 45_000L
+                    )
+                    if (!pieceReady) {
+                        break
                     }
-                    if (!prepared.localFile.exists()) break
-                    raf = RandomAccessFile(prepared.localFile, "r")
-                }
 
-                val pieceEndAbs = ((pieceIdx.toLong() + 1L) * prepared.pieceLength.toLong())
-                val bytesUntilPieceEnd = (pieceEndAbs - absOffset).coerceAtLeast(1L)
-                var toSendFromPiece = minOf(remaining, bytesUntilPieceEnd)
-
-                raf.seek(currentPos)
-                var emptyReads = 0
-                while (toSendFromPiece > 0L && isServerAlive()) {
-                    val chunkLen = minOf(buffer.size.toLong(), toSendFromPiece).toInt()
-                    val read = raf.read(buffer, 0, chunkLen)
-                    if (read <= 0) {
-                        emptyReads++
-                        if (emptyReads >= 40) {
-                            remaining = 0L
-                            break
+                    // Wait briefly for filesystem visibility right after the very first piece flushes
+                    if (raf == null) {
+                        var waitTries = 0
+                        while (!prepared.localFile.exists() && waitTries < 30) {
+                            delay(50L)
+                            waitTries++
                         }
-                        delay(50L)
-                        raf.seek(currentPos)
-                        continue
+                        if (!prepared.localFile.exists()) break
+                        raf = RandomAccessFile(prepared.localFile, "r")
                     }
-                    emptyReads = 0
-                    rateLimiter.acquire(read)
-                    output.write(buffer, 0, read)
-                    output.flush()
-                    currentPos += read
-                    remaining -= read
-                    toSendFromPiece -= read
-                    totalSent += read
+
+                    val pieceEndAbs = ((pieceIdx.toLong() + 1L) * prepared.pieceLength.toLong())
+                    val bytesUntilPieceEnd = (pieceEndAbs - absOffset).coerceAtLeast(1L)
+                    var toSendFromPiece = minOf(remaining, bytesUntilPieceEnd)
+
+                    raf.seek(currentPos)
+                    var emptyReads = 0
+                    while (toSendFromPiece > 0L && isServerAlive()) {
+                        val chunkLen = minOf(buffer.size.toLong(), toSendFromPiece).toInt()
+                        val read = raf.read(buffer, 0, chunkLen)
+                        if (read <= 0) {
+                            emptyReads++
+                            if (emptyReads >= 40) {
+                                remaining = 0L
+                                break
+                            }
+                            delay(50L)
+                            raf.seek(currentPos)
+                            continue
+                        }
+                        emptyReads = 0
+                        rateLimiter.acquire(read)
+                        output.write(buffer, 0, read)
+                        output.flush()
+                        currentPos += read
+                        remaining -= read
+                        toSendFromPiece -= read
+                        totalSent += read
+                    }
                 }
+            } finally {
+                workloadCoordinator.releaseBuffer(buffer)
             }
 
             val capMbps = downstreamLimitMbpsProvider()

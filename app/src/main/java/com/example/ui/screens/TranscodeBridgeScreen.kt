@@ -69,10 +69,16 @@ import com.example.data.model.TvProfile
 import com.example.media.ActiveTranscodeJob
 import com.example.media.CodecInspector
 import com.example.media.SocDetector
+import com.example.ui.components.BeginnerLearnMoreTip
 import com.example.ui.components.StatusPill
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.formatBytes
 import com.example.ui.components.formatDuration
+import com.example.ui.components.localizedBadge
+import com.example.ui.components.localizedDetail
+import com.example.ui.components.localizedLabel
+import com.example.ui.components.localizedSubtitle
+import com.example.ui.components.localizedTitle
 import com.example.ui.components.shareUrl
 import com.example.ui.components.tr
 import com.example.ui.theme.MonoFontFamily
@@ -93,6 +99,7 @@ fun TranscodeBridgeScreen(
     onNotify: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val copiedTemplate = tr(R.string.toast_copied_item, "%s")
     var showGranularRules by remember { mutableStateOf(false) }
     val effectiveSoc = SocDetector.resolveEffectiveSoc(config.socTweakMode, detectedSoc)
 
@@ -169,12 +176,12 @@ fun TranscodeBridgeScreen(
                             onCopyMp4 = {
                                 val url = "${stats.baseUrl}/stream/${item.id}.mp4"
                                 copyToClipboard(context, "${item.title} MP4", url)
-                                onNotify("Copied TV MP4 link")
+                                onNotify(copiedTemplate.replace("%s", "${item.title} MP4"))
                             },
                             onCopyHls = {
                                 val url = "${stats.baseUrl}/hls/${item.id}/playlist.m3u8"
                                 copyToClipboard(context, "${item.title} HLS", url)
-                                onNotify("Copied HLS .m3u8 playlist link")
+                                onNotify(copiedTemplate.replace("%s", "${item.title} HLS"))
                             },
                             onShare = {
                                 shareUrl(context, item.title, "${stats.baseUrl}/stream/${item.id}.mp4")
@@ -241,12 +248,12 @@ fun TranscodeBridgeScreen(
                         onCopyMp4 = {
                             val url = "${stats.baseUrl}/stream/${item.id}.mp4"
                             copyToClipboard(context, "${item.title} MP4", url)
-                            onNotify("Copied TV MP4 link")
+                            onNotify(copiedTemplate.replace("%s", "${item.title} MP4"))
                         },
                         onCopyHls = {
                             val url = "${stats.baseUrl}/hls/${item.id}/playlist.m3u8"
                             copyToClipboard(context, "${item.title} HLS", url)
-                            onNotify("Copied HLS .m3u8 playlist link")
+                            onNotify(copiedTemplate.replace("%s", "${item.title} HLS"))
                         },
                         onShare = {
                             shareUrl(context, item.title, "${stats.baseUrl}/stream/${item.id}.mp4")
@@ -303,7 +310,7 @@ private fun ActiveTranscodeBanner(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Cancel,
-                        contentDescription = "Cancel active transcode",
+                        contentDescription = tr(R.string.cd_cancel_transcode),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
@@ -334,6 +341,11 @@ private fun TvProfilesSection(
             text = tr(R.string.section_tv_profiles_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        BeginnerLearnMoreTip(
+            bodyRes = R.string.tip_tv_profile_body,
+            testTag = "tip_tv_profile"
         )
 
         LazyRow(
@@ -369,26 +381,26 @@ private fun TvProfilesSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             StatusPill(
-                                text = profile.badge,
+                                text = profile.localizedBadge(),
                                 containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
                             )
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = "Selected profile",
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                         Text(
-                            text = profile.title,
+                            text = profile.localizedTitle(),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = profile.subtitle,
+                            text = profile.localizedSubtitle(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 3,
@@ -440,7 +452,7 @@ private fun SiliconAndFragCard(
                     )
                 }
                 StatusPill(
-                    text = if (config.useSoftwareEncoder) "SW C2" else effectiveSoc.shortBadge,
+                    text = if (config.useSoftwareEncoder) tr(R.string.badge_sw_fallback) else effectiveSoc.localizedLabel(),
                     containerColor = if (config.useSoftwareEncoder) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
@@ -454,18 +466,19 @@ private fun SiliconAndFragCard(
                 )
             }
 
+            BeginnerLearnMoreTip(
+                bodyRes = R.string.tip_silicon_body,
+                testTag = "tip_silicon"
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SocTweakMode.entries.forEach { mode ->
-                    val labelText = when (mode) {
-                        SocTweakMode.AUTO -> tr(R.string.soc_auto)
-                        SocTweakMode.SNAPDRAGON -> tr(R.string.soc_snapdragon)
-                        SocTweakMode.EXYNOS -> tr(R.string.soc_exynos)
-                    }
+                    val labelText = mode.localizedLabel()
                     FilterChip(
                         selected = config.socTweakMode == mode,
                         onClick = {
                             onUpdateConfig { it.copy(socTweakMode = mode) }
-                            onNotify("SoC tweak mode: $labelText")
+                            onNotify(labelText)
                         },
                         label = { Text(labelText, maxLines = 1) },
                         modifier = Modifier.testTag("soc_mode_${mode.id}")
@@ -479,9 +492,9 @@ private fun SiliconAndFragCard(
             ) {
                 Text(
                     text = if (config.useSoftwareEncoder) {
-                        "Software C2 active: bypasses vendor Qualcomm/Exynos MediaCodec drivers using Google c2.android AVC Main L4.1 for maximum stability."
+                        tr(R.string.soc_detail_sw_active)
                     } else {
-                        effectiveSoc.detail
+                        effectiveSoc.localizedDetail()
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -494,9 +507,9 @@ private fun SiliconAndFragCard(
             CodecSwitchRow(
                 title = tr(R.string.switch_sw_encoder_title),
                 subtitle = if (config.useSoftwareEncoder) {
-                    "Using CPU c2.android / OMX.google encoder (slower, immune to SoC driver bugs)"
+                    tr(R.string.switch_sw_encoder_on)
                 } else {
-                    "Using hardware MediaCodec encoder (${detectedSoc.preferredHwEncoderName ?: "device HW"})"
+                    tr(R.string.switch_sw_encoder_off, detectedSoc.preferredHwEncoderName ?: detectedSoc.architectureTag)
                 },
                 checked = config.useSoftwareEncoder,
                 onCheckedChange = { checked ->
@@ -508,9 +521,9 @@ private fun SiliconAndFragCard(
             CodecSwitchRow(
                 title = tr(R.string.switch_dirty_frag_title),
                 subtitle = if (config.enableDirtyFrag) {
-                    "ON: Writes continuous fMP4 fragments playable while encoding (may cause seek quirks on Tizen 2.4)"
+                    tr(R.string.switch_dirty_frag_on)
                 } else {
-                    "OFF (Recommended for Tizen 2.4): Writes clean standard MP4 with complete moov atom for glitch-free seeking"
+                    tr(R.string.switch_dirty_frag_off)
                 },
                 checked = config.enableDirtyFrag,
                 onCheckedChange = { checked ->
@@ -529,6 +542,7 @@ private fun GranularCodecRulesCard(
     onToggleExpand: () -> Unit,
     onUpdateConfig: ((CodecFilterConfig) -> CodecFilterConfig) -> Unit
 ) {
+    val origLabel = tr(R.string.res_original)
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -560,7 +574,7 @@ private fun GranularCodecRulesCard(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Max ${if (config.maxOutputHeight == 0) "Orig" else "${config.maxOutputHeight}p"} · ${config.targetVideoBitrateMbps}M · ${if (config.legacyHlsStrictMp4) "HLS v3" else "HLS v4"} · ${if (config.enableDirtyFrag) "Dirty Frag" else "Clean MP4"}",
+                            text = "${if (config.maxOutputHeight == 0) origLabel else "${config.maxOutputHeight}p"} · ${config.targetVideoBitrateMbps}M · ${if (config.legacyHlsStrictMp4) "HLS v3" else "HLS v4"} · ${if (config.enableDirtyFrag) tr(R.string.badge_dirty_frag) else tr(R.string.badge_clean_mp4)}",
                             fontFamily = MonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -569,7 +583,7 @@ private fun GranularCodecRulesCard(
                 }
                 Icon(
                     imageVector = if (showGranularRules) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = "Toggle filter rules"
+                    contentDescription = tr(R.string.cd_toggle_rules)
                 )
             }
 
@@ -583,7 +597,7 @@ private fun GranularCodecRulesCard(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     CodecSwitchRow(
                         title = tr(R.string.switch_auto_transcode_title),
-                        subtitle = "Automatically starts transcoding when a probed link/video fails TV codec checks",
+                        subtitle = tr(R.string.switch_auto_transcode_desc),
                         checked = config.autoTranscodeOnProbe,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(autoTranscodeOnProbe = checked) }
@@ -592,7 +606,7 @@ private fun GranularCodecRulesCard(
                     )
                     CodecSwitchRow(
                         title = tr(R.string.switch_legacy_hls_title),
-                        subtitle = "Serves clean #EXT-X-VERSION:3 playlists & inline video/mp4 headers for 2016 AVPlay",
+                        subtitle = tr(R.string.switch_legacy_hls_desc),
                         checked = config.legacyHlsStrictMp4,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(legacyHlsStrictMp4 = checked) }
@@ -601,32 +615,32 @@ private fun GranularCodecRulesCard(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     CodecSwitchRow(
-                        title = "Transcode HEVC (H.265) -> H.264",
-                        subtitle = "Fixes black screen & stutter on Tizen 2.4 and older Smart TVs",
+                        title = tr(R.string.switch_hevc_title),
+                        subtitle = tr(R.string.switch_hevc_desc),
                         checked = config.transcodeHevcToH264,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(transcodeHevcToH264 = checked) }
                         }
                     )
                     CodecSwitchRow(
-                        title = "Transcode AV1 / VP9 -> H.264",
-                        subtitle = "Bridges modern web streams for TVs lacking AV1/VP9 hardware decoders",
+                        title = tr(R.string.switch_av1_title),
+                        subtitle = tr(R.string.switch_av1_desc),
                         checked = config.transcodeAv1Vp9ToH264,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(transcodeAv1Vp9ToH264 = checked) }
                         }
                     )
                     CodecSwitchRow(
-                        title = "Transcode DTS / AC3 / EAC3 / FLAC / Opus -> AAC",
-                        subtitle = "Solves silent audio & 'audio format not supported' TV playback errors",
+                        title = tr(R.string.switch_audio_title),
+                        subtitle = tr(R.string.switch_audio_desc),
                         checked = config.transcodeIncompatibleAudioToAac,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(transcodeIncompatibleAudioToAac = checked) }
                         }
                     )
                     CodecSwitchRow(
-                        title = "Remux MKV / WebM / AVI -> Fast-Start MP4",
-                        subtitle = "Wraps tracks in MP4 container required by Tizen 2.4, Nuvio & Apple TV",
+                        title = tr(R.string.switch_remux_title),
+                        subtitle = tr(R.string.switch_remux_desc),
                         checked = config.remuxMkvToMp4,
                         onCheckedChange = { checked ->
                             onUpdateConfig { it.copy(remuxMkvToMp4 = checked) }
@@ -634,11 +648,11 @@ private fun GranularCodecRulesCard(
                     )
 
                     Text(
-                        text = "Max Transcode Resolution",
+                        text = tr(R.string.label_max_resolution),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "Original", 1080 to "1080p", 720 to "720p").forEach { (h, label) ->
+                        listOf(0 to origLabel, 1080 to "1080p", 720 to "720p").forEach { (h, label) ->
                             FilterChip(
                                 selected = config.maxOutputHeight == h,
                                 onClick = { onUpdateConfig { it.copy(maxOutputHeight = h) } },
@@ -652,7 +666,7 @@ private fun GranularCodecRulesCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Target Video Bitrate",
+                            text = tr(R.string.label_target_bitrate),
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
@@ -725,11 +739,11 @@ private fun BridgedMediaCard(
     val needsFix = !isTranscoded && (item.needsVideoTranscode || item.needsAudioTranscode || item.needsContainerRemux)
 
     val (badgeText, badgeBg, badgeFg) = when {
-        isTranscoded -> Triple("TV-SAFE MP4 READY", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary)
-        isTranscoding -> Triple("TRANSCODING ${item.transcodeProgress}%", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary)
-        isError -> Triple("TRANSCODE ERROR", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error)
-        needsFix -> Triple("NEEDS CODEC BRIDGE", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary)
-        else -> Triple("DIRECT PLAY OK", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
+        isTranscoded -> Triple(tr(R.string.badge_mp4_ready), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary)
+        isTranscoding -> Triple(tr(R.string.badge_transcoding_pct, item.transcodeProgress), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary)
+        isError -> Triple(tr(R.string.badge_transcode_error), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error)
+        needsFix -> Triple(tr(R.string.badge_needs_fix), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary)
+        else -> Triple(tr(R.string.badge_direct_ok), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
     }
 
     Card(
@@ -764,10 +778,10 @@ private fun BridgedMediaCard(
                 }
                 Row {
                     IconButton(onClick = onShare) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share TV stream URL", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.Share, contentDescription = tr(R.string.cd_share_endpoint), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete bridged item", tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Filled.DeleteOutline, contentDescription = tr(R.string.cd_delete_item), tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -801,12 +815,12 @@ private fun BridgedMediaCard(
             }
 
             val sizeText = when {
-                isTranscoded && item.transcodedFileBytes > 0 -> "Output: ${formatBytes(item.transcodedFileBytes)}"
-                item.contentLengthBytes > 0 -> "Source: ${formatBytes(item.contentLengthBytes)}"
-                else -> "Streamed via Byte-Range Cache"
+                isTranscoded && item.transcodedFileBytes > 0 -> tr(R.string.media_output_size, formatBytes(item.transcodedFileBytes))
+                item.contentLengthBytes > 0 -> tr(R.string.media_source_size, formatBytes(item.contentLengthBytes))
+                else -> tr(R.string.media_streamed_cache)
             }
             Text(
-                text = "$sizeText · Duration: ${formatDuration(item.durationMs)}",
+                text = tr(R.string.media_duration_fmt, sizeText, formatDuration(item.durationMs)),
                 fontFamily = MonoFontFamily,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -831,8 +845,8 @@ private fun BridgedMediaCard(
                     )
                     Text(
                         text = when {
-                            isError -> item.errorMessage ?: "Hardware transcode failed"
-                            isTranscoded -> "Converted to fast-start H.264/AAC MP4. Ready at $baseUrl/stream/${item.id}.mp4"
+                            isError -> item.errorMessage ?: tr(R.string.badge_transcode_error)
+                            isTranscoded -> tr(R.string.media_converted_ready, "$baseUrl/stream/${item.id}.mp4")
                             else -> item.verdictDetail
                         },
                         style = MaterialTheme.typography.bodySmall,
