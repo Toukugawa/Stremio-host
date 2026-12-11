@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">StreamBridge</string>
+
+    <!-- Navigation -->
+    <string name="nav_server">서버</string>
+    <string name="nav_bridge">트랜스코드</string>
+    <string name="nav_diagnostics">진단</string>
+    <string name="nav_settings">설정</string>
+
+    <!-- Server Hub -->
+    <string name="server_status_online">브리지 온라인</string>
+    <string name="server_status_offline">서버 대기 중</string>
+    <string name="server_hero_title">StreamBridge LAN 서버</string>
+    <string name="server_hero_running">%1$s에서 206 바이트 범위 캐시 및 코덱 브리지 제공 중</string>
+    <string name="server_hero_standby">서버를 시작하면 같은 Wi-Fi의 Stremio, Nuvio 및 스마트 TV가 P2P 없이 원활히 재생합니다.</string>
+    <string name="action_start_server">브리지 서버 시작</string>
+    <string name="action_stop_server">서버 중지</string>
+    <string name="action_tv_guide_short">TV 가이드</string>
+    <string name="action_probe_and_bridge">분석 및 브리지</string>
+    <string name="action_probing">분석 중…</string>
+    <string name="action_pick_local_video">로컬 비디오 선택</string>
+    <string name="metric_active_clients">연결된 TV</string>
+    <string name="metric_lan_throughput">LAN 처리량</string>
+    <string name="metric_cache_hit">캐시 적중률</string>
+    <string name="metric_local_storage">로컬 저장소</string>
+    <string name="section_tv_endpoints">TV 및 앱 연결 주소</string>
+    <string name="endpoint_server_label">스트리밍 서버 URL (Stremio / Nuvio)</string>
+    <string name="endpoint_server_hint">Stremio 설정 → 스트리밍 서버 URL에 붙여넣기</string>
+    <string name="endpoint_addon_label">내장 Stremio &amp; Nuvio 애드온</string>
+    <string name="endpoint_addon_hint">애드온에 설치하여 TV에서 브리지된 MP4 및 HLS 라이브러리 탐색</string>
+    <string name="endpoint_web_label">LAN 웹 제어 패널</string>
+    <string name="endpoint_web_hint">TV 브라우저나 휴대폰에서 열어 캐시 프록시 링크 실행</string>
+    <string name="card_bridge_probe_title">TV용 미디어 분석 및 브리지</string>
+    <string name="card_bridge_probe_auto_desc">호환되지 않는 코덱을 %1$s에 맞춰 자동 변환합니다.</string>
+    <string name="card_bridge_probe_manual_desc">원격 HTTP/HLS URL 또는 로컬 영상을 분석해 TV 미지원 코덱을 감지합니다.</string>
+    <string name="label_stream_url">스트림 URL (HTTP / HTTPS / MKV / MP4 / M3U8)</string>
+    <string name="label_display_title">표시 제목 (선택 사항)</string>
+    <string name="section_recent_media">최근 브리지된 미디어</string>
+    <string name="action_manage_all">모두 관리</string>
+    <string name="action_copy_tv_mp4">TV MP4 복사</string>
+    <string name="action_copy_link">링크 복사</string>
+
+    <!-- Transcode & Silicon -->
+    <string name="section_tv_profiles">대상 TV 호환성 프로필</string>
+    <string name="section_tv_profiles_desc">TV나 플레이어를 선택하면 미지원 비디오 및 오디오 코덱을 자동으로 필터링합니다.</string>
+    <string name="card_silicon_title">하드웨어, 소프트웨어 및 분할 설정</string>
+    <string name="label_detected_soc">감지된 칩셋: %1$s</string>
+    <string name="soc_auto">자동 감지</string>
+    <string name="soc_snapdragon">Snapdragon</string>
+    <string name="soc_exynos">Exynos</string>
+    <string name="switch_sw_encoder_title">소프트웨어 인코더 대체 (HW 우회)</string>
+    <string name="switch_dirty_frag_title">Dirty Frag (분할 MP4 출력)</string>
+    <string name="card_codec_rules_title">코덱 필터 및 Tizen 2.4 규칙</string>
+    <string name="switch_auto_transcode_title">분석 시 호환 불가 파일 자동 트랜스코드</string>
+    <string name="switch_legacy_hls_title">엄격한 Tizen 2.4 모드 (구형 HLS v3 + 엄격 MP4)</string>
+    <string name="section_bridged_library">브리지된 미디어 라이브러리 (%1$d)</string>
+    <string name="empty_library_title">브리지된 미디어가 없습니다</string>
+    <string name="empty_library_desc">서버 탭에서 스트림 URL을 입력하거나 로컬 영상을 선택하면 코덱을 분석해 TV 안전 MP4 및 HLS 링크를 생성합니다.</string>
+    <string name="action_transcode_for_tv">TV용 변환</string>
+    <string name="action_retranscode">다시 변환</string>
+    <string name="action_force_mp4">강제 MP4 복사</string>
+    <string name="action_converting">변환 중…</string>
+
+    <!-- Diagnostics -->
+    <string name="card_selftest_title">TV 수신 및 재생 자가 진단</string>
+    <string name="card_selftest_desc">CORS 사전 요청, 엄격 MP4 헤더, HTTP 206 탐색, 구형 HLS v3 및 Stremio/Nuvio 핸드셰이크를 검증합니다.</string>
+    <string name="action_run_self_test">TV 호환성 테스트 실행</string>
+    <string name="action_testing_self_test">HTTP 206 및 Tizen 2.4 테스트 중…</string>
+    <string name="section_live_traffic">실시간 TV HTTP 트래픽 (%1$d)</string>
+    <string name="traffic_capturing">:%1$d 포트 요청 실시간 모니터링 중</string>
+    <string name="traffic_standby">서버를 시작해 TV에서 들어오는 요청을 확인하세요</string>
+    <string name="action_clear_logs">로그 지우기</string>
+    <string name="empty_traffic_title">기록된 HTTP 트래픽이 없습니다</string>
+    <string name="empty_traffic_desc">호환성 테스트를 실행하거나 TV에서 Stremio/Nuvio를 연결해 Range 헤더와 상태 코드를 확인하세요.</string>
+    <string name="card_hw_codec_title">기기 하드웨어 코덱 엔진</string>
+    <string name="card_hw_codec_desc">활성 칩셋 파이프라인과 Media3 Transformer에서 사용 가능한 Android MediaCodec 목록입니다.</string>
+    <string name="active_pipeline_label">활성 파이프라인</string>
+
+    <!-- Settings & Display / Language / Form Factor -->
+    <string name="card_display_title">화면, 언어 및 폼 팩터</string>
+    <string name="card_display_desc">기기 언어를 자동 인식하고 화면 비율에 맞춰 레이아웃을 최적화하며 눈의 피로를 줄여줍니다.</string>
+    <string name="label_app_language">앱 언어</string>
+    <string name="label_device_language_badge">기기: %1$s</string>
+    <string name="lang_auto">자동</string>
+    <string name="label_eye_comfort_theme">눈 편안한 테마</string>
+    <string name="theme_system">시스템</string>
+    <string name="theme_soft_light">부드러운 라이트</string>
+    <string name="theme_calm_dark">차분한 다크</string>
+    <string name="label_material_you_mix">Material You 배경화면 믹스</string>
+    <string name="label_material_you_mix_desc">Android 12+ 다이내믹 배경화면 색상을 Dream Chaser 로즈 플럼 및 민트 팔레트와 부드럽게 혼합합니다.</string>
+    <string name="label_color_mix_balance">색상 혼합 비율</string>
+    <string name="mix_dream_chaser">Dream Chaser</string>
+    <string name="mix_balanced">균형 믹스</string>
+    <string name="mix_wallpaper">배경화면 중심</string>
+    <string name="label_live_palette_preview">실시간 믹스 팔레트</string>
+    <string name="label_form_factor">화면 비율 및 폼 팩터</string>
+    <string name="form_auto">자동</string>
+    <string name="form_phone">휴대폰</string>
+    <string name="form_tablet">태블릿</string>
+    <string name="form_detected_readout">화면: %1$d×%2$ddp · %3$s · 감지: %4$s</string>
+    <string name="card_lan_network_title">LAN 서버 및 네트워크 검색</string>
+    <string name="label_http_port">HTTP 포트</string>
+    <string name="action_apply">적용</string>
+    <string name="label_downstream_limiter">다운스트림 대역폭 제한 (구형 TV Wi-Fi)</string>
+    <string name="label_downstream_limiter_desc">구형 2.4 GHz TV Wi-Fi 끊김 방지를 위해 2초 빠른 시작 버스트 후 스트림별 속도를 제어합니다.</string>
+    <string name="label_unlimited">무제한</string>
+    <string name="label_auto_memory_cleanup">시청 종료 후 자동 메모리 정리</string>
+    <string name="label_auto_memory_cleanup_desc">앱 종료 또는 TV 연결 해제 후 RAM 버퍼, 유휴 HTTP 풀, 임시 파일을 자동으로 정리합니다.</string>
+    <string name="card_memory_health_title">세션 메모리 점검 및 정리</string>
+    <string name="card_memory_health_desc">앱 힙과 기기 여유 RAM을 확인하고 시청 세션 종료 후 버퍼를 회수합니다.</string>
+    <string name="label_app_heap">앱 힙</string>
+    <string name="label_device_free_ram">기기 여유 RAM</string>
+    <string name="action_run_memory_cleanup">메모리 점검 및 정리 실행</string>
+    <string name="card_disk_cache_title">디스크 범위 캐시 및 저장소</string>
+    <string name="action_clear_cache">스트림 캐시 지우기</string>
+    <string name="action_clear_transcoded">변환된 파일 삭제</string>
+    <string name="card_proxy_headers_title">업스트림 프록시 헤더</string>
+    <string name="action_save_headers">프록시 헤더 저장</string>
+
+    <!-- Guide Dialog -->
+    <string name="dialog_connect_tv_title">TV 연결하기</string>
+    <string name="dialog_enter_address_label">TV에 아래 서버 주소를 입력하세요</string>
+    <string name="action_copy_server">서버 복사</string>
+    <string name="action_copy_addon">애드온 복사</string>
+    <string name="action_done">완료</string>
+
+    <!-- Notifications & Content Descriptions -->
+    <string name="notification_channel_name">StreamBridge 미디어 서버</string>
+    <string name="notification_channel_desc">연결된 TV를 위해 로컬 LAN 스트리밍 서버와 하드웨어 트랜스코더를 유지합니다.</string>
+    <string name="cd_server_hero">브로드캐스트 신호 브리지 아트워크</string>
+    <string name="cd_copy_endpoint">서버 URL 복사</string>
+    <string name="cd_share_endpoint">서버 URL 공유</string>
+</resources>

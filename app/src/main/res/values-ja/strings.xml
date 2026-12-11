@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">StreamBridge</string>
+
+    <!-- Navigation -->
+    <string name="nav_server">サーバー</string>
+    <string name="nav_bridge">変換</string>
+    <string name="nav_diagnostics">診断</string>
+    <string name="nav_settings">設定</string>
+
+    <!-- Server Hub -->
+    <string name="server_status_online">ブリッジ稼働中</string>
+    <string name="server_status_offline">待機中</string>
+    <string name="server_hero_title">StreamBridge LAN サーバー</string>
+    <string name="server_hero_running">%1$s で 206 バイト範囲キャッシュとコーデック変換を配信中</string>
+    <string name="server_hero_standby">サーバーを起動すると、同じ Wi-Fi 上の Stremio・Nuvio・スマート TV が P2P なしで再生できます。</string>
+    <string name="action_start_server">ブリッジサーバーを開始</string>
+    <string name="action_stop_server">サーバーを停止</string>
+    <string name="action_tv_guide_short">TV ガイド</string>
+    <string name="action_probe_and_bridge">解析してブリッジ</string>
+    <string name="action_probing">解析中…</string>
+    <string name="action_pick_local_video">端末の動画を選択</string>
+    <string name="metric_active_clients">接続中の TV</string>
+    <string name="metric_lan_throughput">LAN 転送速度</string>
+    <string name="metric_cache_hit">キャッシュ命中率</string>
+    <string name="metric_local_storage">ローカル容量</string>
+    <string name="section_tv_endpoints">TV・アプリ接続先</string>
+    <string name="endpoint_server_label">ストリーミングサーバー URL (Stremio / Nuvio)</string>
+    <string name="endpoint_server_hint">Stremio 設定 → Streaming Server URL に貼り付け</string>
+    <string name="endpoint_addon_label">内蔵 Stremio / Nuvio アドオン</string>
+    <string name="endpoint_addon_hint">アドオンに追加して TV から変換済み MP4・HLS ライブラリを再生</string>
+    <string name="endpoint_web_label">LAN Web コントロールパネル</string>
+    <string name="endpoint_web_hint">TV ブラウザやスマホで開き、キャッシュ付きプロキシ再生を開始</string>
+    <string name="card_bridge_probe_title">TV 向けにメディアを解析・ブリッジ</string>
+    <string name="card_bridge_probe_auto_desc">%1$s で非対応のコーデックを自動変換します。</string>
+    <string name="card_bridge_probe_manual_desc">HTTP/HLS URL や端末動画を解析し、TV 非対応のコーデックを検出します。</string>
+    <string name="label_stream_url">ストリーム URL (HTTP / HTTPS / MKV / MP4 / M3U8)</string>
+    <string name="label_display_title">表示タイトル（任意）</string>
+    <string name="section_recent_media">最近のブリッジメディア</string>
+    <string name="action_manage_all">すべて管理</string>
+    <string name="action_copy_tv_mp4">TV MP4 をコピー</string>
+    <string name="action_copy_link">リンクをコピー</string>
+
+    <!-- Transcode & Silicon -->
+    <string name="section_tv_profiles">対象 TV 互換プロファイル</string>
+    <string name="section_tv_profiles_desc">TV やプレイヤーを選ぶと、非対応の映像・音声コーデックを自動でフィルタします。</string>
+    <string name="card_silicon_title">ハードウェア・ソフトウェア・フラグメント設定</string>
+    <string name="label_detected_soc">検出チップ: %1$s</string>
+    <string name="soc_auto">自動検出</string>
+    <string name="soc_snapdragon">Snapdragon</string>
+    <string name="soc_exynos">Exynos</string>
+    <string name="switch_sw_encoder_title">ソフトウェアエンコーダー使用 (HW 回避)</string>
+    <string name="switch_dirty_frag_title">Dirty Frag (フラグメント MP4 出力)</string>
+    <string name="card_codec_rules_title">コーデックフィルターと Tizen 2.4 ルール</string>
+    <string name="switch_auto_transcode_title">解析時に非対応ファイルを自動変換</string>
+    <string name="switch_legacy_hls_title">厳格 Tizen 2.4 モード (旧 HLS v3 + 厳格 MP4)</string>
+    <string name="section_bridged_library">ブリッジ済みライブラリ (%1$d)</string>
+    <string name="empty_library_title">ブリッジ済みメディアはありません</string>
+    <string name="empty_library_desc">サーバータブで URL を入力するか動画を選択すると、コーデックを解析して TV 向け MP4・HLS リンクを作成します。</string>
+    <string name="action_transcode_for_tv">TV 向けに変換</string>
+    <string name="action_retranscode">再変換</string>
+    <string name="action_force_mp4">MP4 を強制生成</string>
+    <string name="action_converting">変換中…</string>
+
+    <!-- Diagnostics -->
+    <string name="card_selftest_title">TV 取得・再生セルフテスト</string>
+    <string name="card_selftest_desc">CORS プリフライト、厳格 MP4 ヘッダー、HTTP 206 シーク、旧 HLS v3、Stremio/Nuvio 応答を検証します。</string>
+    <string name="action_run_self_test">TV 互換性テストを実行</string>
+    <string name="action_testing_self_test">HTTP 206 と Tizen 2.4 をテスト中…</string>
+    <string name="section_live_traffic">リアルタイム TV HTTP 通信 (%1$d)</string>
+    <string name="traffic_capturing">ポート :%1$d のリクエストを監視中</string>
+    <string name="traffic_standby">サーバーを起動すると TV からの通信が表示されます</string>
+    <string name="action_clear_logs">ログを消去</string>
+    <string name="empty_traffic_title">HTTP 通信はまだ記録されていません</string>
+    <string name="empty_traffic_desc">互換性テストを実行するか、TV の Stremio/Nuvio を接続して Range ヘッダーや応答を確認してください。</string>
+    <string name="card_hw_codec_title">端末ハードウェアコーデックエンジン</string>
+    <string name="card_hw_codec_desc">稼働中のチップ構成と Media3 Transformer で利用可能な Android MediaCodec 一覧です。</string>
+    <string name="active_pipeline_label">稼働中のパイプライン</string>
+
+    <!-- Settings & Display / Language / Form Factor -->
+    <string name="card_display_title">表示・言語・フォームファクター</string>
+    <string name="card_display_desc">端末言語を自動判別し、画面比率に最適なレイアウトと目に優しい配色を適用します。</string>
+    <string name="label_app_language">アプリ言語</string>
+    <string name="label_device_language_badge">端末: %1$s</string>
+    <string name="lang_auto">自動</string>
+    <string name="label_eye_comfort_theme">目に優しいテーマ</string>
+    <string name="theme_system">システム</string>
+    <string name="theme_soft_light">ソフトライト</string>
+    <string name="theme_calm_dark">カームダーク</string>
+    <string name="label_material_you_mix">Material You 壁紙ミックス</string>
+    <string name="label_material_you_mix_desc">Android 12+ の壁紙カラーを Dream Chaser のローズプラム＆ミントと滑らかにブレンドします。</string>
+    <string name="label_color_mix_balance">カラーミックス比率</string>
+    <string name="mix_dream_chaser">Dream Chaser</string>
+    <string name="mix_balanced">バランス</string>
+    <string name="mix_wallpaper">壁紙重視</string>
+    <string name="label_live_palette_preview">ライブカラーミックス</string>
+    <string name="label_form_factor">画面比率とフォームファクター</string>
+    <string name="form_auto">自動</string>
+    <string name="form_phone">スマホ</string>
+    <string name="form_tablet">タブレット</string>
+    <string name="form_detected_readout">画面: %1$d×%2$ddp · %3$s · 判定: %4$s</string>
+    <string name="card_lan_network_title">LAN サーバーとネットワーク検出</string>
+    <string name="label_http_port">HTTP ポート</string>
+    <string name="action_apply">適用</string>
+    <string name="label_downstream_limiter">下り帯域レート制限（旧型 TV Wi-Fi 向け）</string>
+    <string name="label_downstream_limiter_desc">2 秒の高速起動バースト後にストリーム単位で速度を制御し、旧型 2.4 GHz TV の途切れを防ぎます。</string>
+    <string name="label_unlimited">無制限</string>
+    <string name="label_auto_memory_cleanup">視聴終了後の自動メモリ整理</string>
+    <string name="label_auto_memory_cleanup_desc">アプリ終了や TV 切断後に RAM バッファ、待機 HTTP プール、一時ファイルを自動解放します。</string>
+    <string name="card_memory_health_title">セッションメモリ診断と整理</string>
+    <string name="card_memory_health_desc">アプリヒープと端末空き RAM を監視し、視聴後にセッションバッファを回収します。</string>
+    <string name="label_app_heap">アプリヒープ</string>
+    <string name="label_device_free_ram">端末空き RAM</string>
+    <string name="action_run_memory_cleanup">メモリ診断と整理を実行</string>
+    <string name="card_disk_cache_title">ディスク範囲キャッシュと容量</string>
+    <string name="action_clear_cache">ストリームキャッシュを削除</string>
+    <string name="action_clear_transcoded">変換済みファイルを削除</string>
+    <string name="card_proxy_headers_title">上流プロキシヘッダー</string>
+    <string name="action_save_headers">プロキシヘッダーを保存</string>
+
+    <!-- Guide Dialog -->
+    <string name="dialog_connect_tv_title">TV に接続</string>
+    <string name="dialog_enter_address_label">TV にこのサーバーアドレスを入力してください</string>
+    <string name="action_copy_server">サーバーをコピー</string>
+    <string name="action_copy_addon">アドオンをコピー</string>
+    <string name="action_done">完了</string>
+
+    <!-- Notifications & Content Descriptions -->
+    <string name="notification_channel_name">StreamBridge メディアサーバー</string>
+    <string name="notification_channel_desc">接続中の TV のために LAN サーバーとハードウェア変換を維持します。</string>
+    <string name="cd_server_hero">ブロードキャスト信号ブリッジのアートワーク</string>
+    <string name="cd_copy_endpoint">サーバー URL をコピー</string>
+    <string name="cd_share_endpoint">サーバー URL を共有</string>
+</resources>

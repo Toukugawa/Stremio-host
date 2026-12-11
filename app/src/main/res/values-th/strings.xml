@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">StreamBridge</string>
+
+    <!-- Navigation -->
+    <string name="nav_server">เซิร์ฟเวอร์</string>
+    <string name="nav_bridge">แปลงไฟล์</string>
+    <string name="nav_diagnostics">ตรวจสอบ</string>
+    <string name="nav_settings">ตั้งค่า</string>
+
+    <!-- Server Hub -->
+    <string name="server_status_online">เซิร์ฟเวอร์พร้อมใช้งาน</string>
+    <string name="server_status_offline">โหมดสแตนด์บาย</string>
+    <string name="server_hero_title">เซิร์ฟเวอร์ LAN StreamBridge</string>
+    <string name="server_hero_running">กำลังส่งแคช 206 และสะพานแปลงโคเดกที่ %1$s</string>
+    <string name="server_hero_standby">เริ่มเซิร์ฟเวอร์เพื่อให้ Stremio, Nuvio และ Smart TV บน Wi-Fi เล่นได้ลื่นไหลโดยไม่ต้องใช้ P2P</string>
+    <string name="action_start_server">เริ่มเซิร์ฟเวอร์</string>
+    <string name="action_stop_server">หยุดเซิร์ฟเวอร์</string>
+    <string name="action_tv_guide_short">คู่มือทีวี</string>
+    <string name="action_probe_and_bridge">ตรวจสอบและเชื่อมสตรีม</string>
+    <string name="action_probing">กำลังตรวจสอบ…</string>
+    <string name="action_pick_local_video">เลือกวิดีโอในเครื่อง</string>
+    <string name="metric_active_clients">ทีวีที่เชื่อมต่อ</string>
+    <string name="metric_lan_throughput">ความเร็ว LAN</string>
+    <string name="metric_cache_hit">อัตราแคชตรงกัน</string>
+    <string name="metric_local_storage">พื้นที่ใช้งาน</string>
+    <string name="section_tv_endpoints">ลิงก์เชื่อมต่อทีวีและแอป</string>
+    <string name="endpoint_server_label">URL เซิร์ฟเวอร์สตรีม (Stremio / Nuvio)</string>
+    <string name="endpoint_server_hint">วางใน Stremio Settings → Streaming Server URL</string>
+    <string name="endpoint_addon_label">ส่วนเสริม Stremio &amp; Nuvio ในตัว</string>
+    <string name="endpoint_addon_hint">ติดตั้งใน Addons เพื่อเปิดดูคลัง MP4 และ HLS บนทีวี</string>
+    <string name="endpoint_web_label">หน้าควบคุมเว็บผ่าน LAN</string>
+    <string name="endpoint_web_hint">เปิดในเบราว์เซอร์ทีวีหรือมือถือเพื่อเปิดลิงก์พร็อกซีแคช</string>
+    <string name="card_bridge_probe_title">ตรวจสอบและเชื่อมมีเดียสำหรับทีวี</string>
+    <string name="card_bridge_probe_auto_desc">แปลงโคเดกที่ไม่รองรับโดยอัตโนมัติสำหรับ %1$s</string>
+    <string name="card_bridge_probe_manual_desc">ตรวจสอบลิงก์ HTTP/HLS หรือวิดีโอในเครื่องเพื่อตรวจหาโคเดกที่ทีวีไม่รองรับ</string>
+    <string name="label_stream_url">ลิงก์สตรีม (HTTP / HTTPS / MKV / MP4 / M3U8)</string>
+    <string name="label_display_title">ชื่อที่แสดง (ไม่บังคับ)</string>
+    <string name="section_recent_media">มีเดียที่เชื่อมล่าสุด</string>
+    <string name="action_manage_all">จัดการทั้งหมด</string>
+    <string name="action_copy_tv_mp4">คัดลอก MP4 ทีวี</string>
+    <string name="action_copy_link">คัดลอกลิงก์</string>
+
+    <!-- Transcode & Silicon -->
+    <string name="section_tv_profiles">โปรไฟล์ความเข้ากันได้ของทีวี</string>
+    <string name="section_tv_profiles_desc">เลือกรุ่นทีวีหรือโปรแกรมเล่น เพื่อให้ StreamBridge กรองโคเดกภาพและเสียงที่ไม่รองรับอัตโนมัติ</string>
+    <string name="card_silicon_title">การปรับแต่งฮาร์ดแวร์ ซอฟต์แวร์ และแฟรกเมนต์</string>
+    <string name="label_detected_soc">ชิปที่ตรวจพบ: %1$s</string>
+    <string name="soc_auto">ตรวจจับอัตโนมัติ</string>
+    <string name="soc_snapdragon">Snapdragon</string>
+    <string name="soc_exynos">Exynos</string>
+    <string name="switch_sw_encoder_title">ใช้ตัวเข้ารหัสซอฟต์แวร์ (ข้ามฮาร์ดแวร์)</string>
+    <string name="switch_dirty_frag_title">Dirty Frag (ส่งออก fMP4 แบบแบ่งส่วน)</string>
+    <string name="card_codec_rules_title">กฎตัวกรองโคเดกและ Tizen 2.4</string>
+    <string name="switch_auto_transcode_title">แปลงไฟล์ที่ไม่เข้ากันอัตโนมัติเมื่อตรวจสอบ</string>
+    <string name="switch_legacy_hls_title">โหมด Tizen 2.4 เข้มงวด (HLS v3 + ส่วนหัว MP4)</string>
+    <string name="section_bridged_library">คลังมีเดียที่เชื่อมต่อ (%1$d)</string>
+    <string name="empty_library_title">ยังไม่มีมีเดียที่เชื่อมต่อ</string>
+    <string name="empty_library_desc">ไปที่แท็บเซิร์ฟเวอร์เพื่อวางลิงก์สตรีมหรือเลือกวิดีโอในเครื่อง ระบบจะตรวจสอบโคเดกและสร้างลิงก์ MP4 และ HLS ที่ปลอดภัยสำหรับทีวี</string>
+    <string name="action_transcode_for_tv">แปลงไฟล์สำหรับทีวี</string>
+    <string name="action_retranscode">แปลงไฟล์ใหม่</string>
+    <string name="action_force_mp4">บังคับสร้าง MP4</string>
+    <string name="action_converting">กำลังแปลง…</string>
+
+    <!-- Diagnostics -->
+    <string name="card_selftest_title">ทดสอบการดึงข้อมูลและการเล่นบนทีวี</string>
+    <string name="card_selftest_desc">ตรวจสอบ CORS, ส่วนหัว MP4, การเลื่อนเวลา HTTP 206, HLS v3 และการเชื่อมต่อ Stremio/Nuvio</string>
+    <string name="action_run_self_test">เริ่มทดสอบความเข้ากันได้ของทีวี</string>
+    <string name="action_testing_self_test">กำลังทดสอบ HTTP 206 และ Tizen 2.4…</string>
+    <string name="section_live_traffic">ทราฟฟิก HTTP ของทีวีแบบสด (%1$d)</string>
+    <string name="traffic_capturing">กำลังดักจับคำขอบนพอร์ต :%1$d</string>
+    <string name="traffic_standby">เปิดเซิร์ฟเวอร์เพื่อดูคำขอจากทีวี</string>
+    <string name="action_clear_logs">ล้างบันทึก</string>
+    <string name="empty_traffic_title">ยังไม่มีประวัติทราฟฟิก HTTP</string>
+    <string name="empty_traffic_desc">กดทดสอบความเข้ากันได้ หรือเชื่อมต่อ Stremio/Nuvio บนทีวีเพื่อดูค่า Range และรหัสสถานะ</string>
+    <string name="card_hw_codec_title">เอนจินโคเดกฮาร์ดแวร์ของอุปกรณ์</string>
+    <string name="card_hw_codec_desc">ท่อประมวลผลที่ใช้งานอยู่และตัวเข้ารหัส Android MediaCodec ที่พร้อมใช้งาน</string>
+    <string name="active_pipeline_label">ท่อประมวลผลที่ใช้งาน</string>
+
+    <!-- Settings & Display / Language / Form Factor -->
+    <string name="card_display_title">การแสดงผล ภาษา และรูปแบบหน้าจอ</string>
+    <string name="card_display_desc">ปรับตามภาษาเครื่อง อัตราส่วนหน้าจอ และโทนสีถนอมสายตาเพื่อลดความล้า</string>
+    <string name="label_app_language">ภาษาของแอป</string>
+    <string name="label_device_language_badge">อุปกรณ์: %1$s</string>
+    <string name="lang_auto">อัตโนมัติ</string>
+    <string name="label_eye_comfort_theme">ธีมถนอมสายตา</string>
+    <string name="theme_system">ตามระบบ</string>
+    <string name="theme_soft_light">สว่างนุ่มนวล</string>
+    <string name="theme_calm_dark">มืดสบายตา</string>
+    <string name="label_material_you_mix">ผสมสี Material You</string>
+    <string name="label_material_you_mix_desc">ผสานสีวอลเปเปอร์ Android 12+ เข้ากับโทนกุหลาบพลัมและเขียวมิ้นต์ Dream Chaser</string>
+    <string name="label_color_mix_balance">สัดส่วนการผสมสี</string>
+    <string name="mix_dream_chaser">Dream Chaser</string>
+    <string name="mix_balanced">ผสมสมดุล</string>
+    <string name="mix_wallpaper">เน้นวอลเปเปอร์</string>
+    <string name="label_live_palette_preview">ตัวอย่างสีที่ผสม</string>
+    <string name="label_form_factor">อัตราส่วนหน้าจอและโหมดจัดวาง</string>
+    <string name="form_auto">อัตโนมัติ</string>
+    <string name="form_phone">มือถือ</string>
+    <string name="form_tablet">แท็บเล็ต</string>
+    <string name="form_detected_readout">หน้าจอ: %1$d×%2$ddp · %3$s · ตรวจพบ: %4$s</string>
+    <string name="card_lan_network_title">เซิร์ฟเวอร์ LAN และการค้นหาเครือข่าย</string>
+    <string name="label_http_port">พอร์ต HTTP</string>
+    <string name="action_apply">ใช้งาน</string>
+    <string name="label_downstream_limiter">จำกัดความเร็วขาออก (Wi-Fi ทีวีรุ่นเก่า)</string>
+    <string name="label_downstream_limiter_desc">จำกัดความเร็วต่อสตรีมพร้อมเร่งช่วงเริ่มต้น 2 วินาที เพื่อไม่ให้ Wi-Fi 2.4 GHz บนทีวีรุ่นเก่าค้างหรือหลุด</string>
+    <string name="label_unlimited">ไม่จำกัด</string>
+    <string name="label_auto_memory_cleanup">ล้างหน่วยความจำอัตโนมัติหลังดูจบ</string>
+    <string name="label_auto_memory_cleanup_desc">คืนบัฟเฟอร์ RAM พูลการเชื่อมต่อ HTTP และไฟล์ชั่วคราวเมื่อออกจากแอปหรือเมื่อทีวีตัดการเชื่อมต่อ</string>
+    <string name="card_memory_health_title">ตรวจสอบและล้างหน่วยความจำเซสชัน</string>
+    <string name="card_memory_health_desc">ติดตามหน่วยความจำ Heap ของแอปและ RAM ว่างของเครื่อง พร้อมล้างบัฟเฟอร์หลังจบการรับชม</string>
+    <string name="label_app_heap">Heap ของแอป</string>
+    <string name="label_device_free_ram">RAM ว่างในเครื่อง</string>
+    <string name="action_run_memory_cleanup">ตรวจสอบและล้างหน่วยความจำ</string>
+    <string name="card_disk_cache_title">แคชดิสก์และพื้นที่จัดเก็บ</string>
+    <string name="action_clear_cache">ล้างแคชสตรีม</string>
+    <string name="action_clear_transcoded">ล้างไฟล์ที่แปลงแล้ว</string>
+    <string name="card_proxy_headers_title">ส่วนหัวพร็อกซีต้นทาง</string>
+    <string name="action_save_headers">บันทึกส่วนหัวพร็อกซี</string>
+
+    <!-- Guide Dialog -->
+    <string name="dialog_connect_tv_title">เชื่อมต่อทีวีของคุณ</string>
+    <string name="dialog_enter_address_label">กรอกที่อยู่เซิร์ฟเวอร์นี้บนทีวีของคุณ</string>
+    <string name="action_copy_server">คัดลอกเซิร์ฟเวอร์</string>
+    <string name="action_copy_addon">คัดลอก Addon</string>
+    <string name="action_done">เสร็จสิ้น</string>
+
+    <!-- Notifications & Content Descriptions -->
+    <string name="notification_channel_name">เซิร์ฟเวอร์มีเดีย StreamBridge</string>
+    <string name="notification_channel_desc">คงการทำงานของเซิร์ฟเวอร์ LAN และตัวแปลงโคเดกฮาร์ดแวร์สำหรับทีวีที่เชื่อมต่อ</string>
+    <string name="cd_server_hero">ภาพประกอบสะพานส่งสัญญาณสตรีมมิง</string>
+    <string name="cd_copy_endpoint">คัดลอก URL เซิร์ฟเวอร์</string>
+    <string name="cd_share_endpoint">แชร์ URL เซิร์ฟเวอร์</string>
+</resources>

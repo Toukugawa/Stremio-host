@@ -1,0 +1,133 @@
+<resources>
+    <string name="app_name">StreamBridge</string>
+
+    <!-- Navigation -->
+    <string name="nav_server">Máy chủ</string>
+    <string name="nav_bridge">Chuyển mã</string>
+    <string name="nav_diagnostics">Chẩn đoán</string>
+    <string name="nav_settings">Cài đặt</string>
+
+    <!-- Server Hub -->
+    <string name="server_status_online">MÁY CHỦ ĐANG CHẠY</string>
+    <string name="server_status_offline">CHẾ ĐỘ CHỜ</string>
+    <string name="server_hero_title">Máy chủ LAN StreamBridge</string>
+    <string name="server_hero_running">Đang phát bộ nhớ đệm 206 &amp; cầu nối codec tại %1$s</string>
+    <string name="server_hero_standby">Khởi động máy chủ để Stremio, Nuvio và Smart TV qua Wi-Fi phát mượt không cần P2P.</string>
+    <string name="action_start_server">Bật máy chủ cầu nối</string>
+    <string name="action_stop_server">Tắt máy chủ</string>
+    <string name="action_tv_guide_short">Hướng dẫn TV</string>
+    <string name="action_probe_and_bridge">Kiểm tra &amp; Tạo cầu nối</string>
+    <string name="action_probing">Đang kiểm tra…</string>
+    <string name="action_pick_local_video">Chọn video trên máy</string>
+    <string name="metric_active_clients">TV ĐANG KẾT NỐI</string>
+    <string name="metric_lan_throughput">BĂNG THÔNG LAN</string>
+    <string name="metric_cache_hit">TỶ LỆ TRÚNG CACHE</string>
+    <string name="metric_local_storage">DUNG LƯỢNG CỤC BỘ</string>
+    <string name="section_tv_endpoints">Địa chỉ kết nối TV &amp; Ứng dụng</string>
+    <string name="endpoint_server_label">URL Máy chủ phát (Stremio / Nuvio)</string>
+    <string name="endpoint_server_hint">Dán vào Cài đặt Stremio → Streaming Server URL</string>
+    <string name="endpoint_addon_label">Addon tích hợp cho Stremio &amp; Nuvio</string>
+    <string name="endpoint_addon_hint">Cài trong mục Addons để duyệt thư viện MP4 &amp; HLS trên TV</string>
+    <string name="endpoint_web_label">Bảng điều khiển Web LAN</string>
+    <string name="endpoint_web_hint">Mở trên trình duyệt TV hoặc điện thoại để phát liên kết proxy</string>
+    <string name="card_bridge_probe_title">Kiểm tra &amp; Tạo cầu nối media cho TV</string>
+    <string name="card_bridge_probe_auto_desc">Tự động chuyển mã định dạng không tương thích cho %1$s.</string>
+    <string name="card_bridge_probe_manual_desc">Kiểm tra liên kết HTTP/HLS hoặc video trên máy để phát hiện codec TV không hỗ trợ.</string>
+    <string name="label_stream_url">URL Luồng phát (HTTP / HTTPS / MKV / MP4 / M3U8)</string>
+    <string name="label_display_title">Tên hiển thị (Tùy chọn)</string>
+    <string name="section_recent_media">Media cầu nối gần đây</string>
+    <string name="action_manage_all">Quản lý tất cả</string>
+    <string name="action_copy_tv_mp4">Chép MP4 TV</string>
+    <string name="action_copy_link">Chép liên kết</string>
+
+    <!-- Transcode & Silicon -->
+    <string name="section_tv_profiles">Hồ sơ tương thích TV mục tiêu</string>
+    <string name="section_tv_profiles_desc">Chọn dòng TV hoặc trình phát để StreamBridge tự động lọc codec hình ảnh và âm thanh không hỗ trợ.</string>
+    <string name="card_silicon_title">Phần cứng, Phần mềm &amp; Phân mảnh</string>
+    <string name="label_detected_soc">Phát hiện chip: %1$s</string>
+    <string name="soc_auto">Tự nhận diện</string>
+    <string name="soc_snapdragon">Snapdragon</string>
+    <string name="soc_exynos">Exynos</string>
+    <string name="switch_sw_encoder_title">Dùng bộ mã hóa phần mềm (Bỏ qua phần cứng)</string>
+    <string name="switch_dirty_frag_title">Dirty Frag (Xuất MP4 phân mảnh fMP4)</string>
+    <string name="card_codec_rules_title">Bộ lọc Codec &amp; Quy tắc Tizen 2.4</string>
+    <string name="switch_auto_transcode_title">Tự động chuyển mã tệp không tương thích khi kiểm tra</string>
+    <string name="switch_legacy_hls_title">Chế độ Tizen 2.4 nghiêm ngặt (HLS v3 + MP4 chuẩn)</string>
+    <string name="section_bridged_library">Thư viện Media cầu nối (%1$d)</string>
+    <string name="empty_library_title">Chưa có media nào được cầu nối</string>
+    <string name="empty_library_desc">Vào tab Máy chủ để dán URL luồng phát hoặc chọn video. StreamBridge sẽ phân tích codec và tạo liên kết MP4 &amp; HLS an toàn cho TV.</string>
+    <string name="action_transcode_for_tv">Chuyển mã cho TV</string>
+    <string name="action_retranscode">Chuyển mã lại</string>
+    <string name="action_force_mp4">Ép sao chép MP4</string>
+    <string name="action_converting">Đang chuyển đổi…</string>
+
+    <!-- Diagnostics -->
+    <string name="card_selftest_title">Tự kiểm tra tải &amp; phát trên TV</string>
+    <string name="card_selftest_desc">Kiểm tra CORS, tiêu đề MP4 chuẩn, tua HTTP 206, HLS v3 cũ và bắt tay Stremio/Nuvio.</string>
+    <string name="action_run_self_test">Chạy kiểm tra tương thích TV</string>
+    <string name="action_testing_self_test">Đang kiểm tra HTTP 206 &amp; Tizen 2.4…</string>
+    <string name="section_live_traffic">Lưu lượng HTTP TV trực tiếp (%1$d)</string>
+    <string name="traffic_capturing">Đang ghi nhận yêu cầu trên cổng :%1$d</string>
+    <string name="traffic_standby">Bật máy chủ để xem yêu cầu gửi đến từ TV</string>
+    <string name="action_clear_logs">Xóa nhật ký</string>
+    <string name="empty_traffic_title">Chưa ghi nhận lưu lượng HTTP</string>
+    <string name="empty_traffic_desc">Chạy kiểm tra tương thích hoặc kết nối Stremio/Nuvio trên TV để theo dõi tiêu đề Range và mã phản hồi.</string>
+    <string name="card_hw_codec_title">Động cơ Codec phần cứng thiết bị</string>
+    <string name="card_hw_codec_desc">Đường ống xử lý hiện tại và các bộ mã hóa Android MediaCodec khả dụng.</string>
+    <string name="active_pipeline_label">ĐƯỜNG ỐNG ĐANG HOẠT ĐỘNG</string>
+
+    <!-- Settings & Display / Language / Form Factor -->
+    <string name="card_display_title">Hiển thị, Ngôn ngữ &amp; Bố cục</string>
+    <string name="card_display_desc">Tự động khớp ngôn ngữ thiết bị, điều chỉnh theo tỷ lệ màn hình và dịu mắt chống mỏi.</string>
+    <string name="label_app_language">Ngôn ngữ ứng dụng</string>
+    <string name="label_device_language_badge">Thiết bị: %1$s</string>
+    <string name="lang_auto">Tự động</string>
+    <string name="label_eye_comfort_theme">Giao diện dịu mắt</string>
+    <string name="theme_system">Hệ thống</string>
+    <string name="theme_soft_light">Sáng dịu</string>
+    <string name="theme_calm_dark">Tối êm dịu</string>
+    <string name="label_material_you_mix">Pha màu Material You</string>
+    <string name="label_material_you_mix_desc">Hòa trộn màu hình nền Android 12+ với bảng màu hồng mận &amp; xanh bạc hà Dream Chaser.</string>
+    <string name="label_color_mix_balance">Tỷ lệ pha màu</string>
+    <string name="mix_dream_chaser">Dream Chaser</string>
+    <string name="mix_balanced">Pha cân bằng</string>
+    <string name="mix_wallpaper">Ưu tiên hình nền</string>
+    <string name="label_live_palette_preview">Bảng màu đang pha</string>
+    <string name="label_form_factor">Tỷ lệ màn hình &amp; Chế độ hiển thị</string>
+    <string name="form_auto">Tự động</string>
+    <string name="form_phone">Điện thoại</string>
+    <string name="form_tablet">Máy tính bảng</string>
+    <string name="form_detected_readout">Màn hình: %1$d×%2$ddp · %3$s · Nhận diện: %4$s</string>
+    <string name="card_lan_network_title">Máy chủ LAN &amp; Khám phá mạng</string>
+    <string name="label_http_port">Cổng HTTP</string>
+    <string name="action_apply">Áp dụng</string>
+    <string name="label_downstream_limiter">Giới hạn băng thông phát (Wi-Fi TV cũ)</string>
+    <string name="label_downstream_limiter_desc">Giới hạn tốc độ từng luồng kèm 2 giây tăng tốc khởi đầu để Wi-Fi 2.4 GHz trên TV cũ phát mượt, không rớt kết nối.</string>
+    <string name="label_unlimited">Không giới hạn</string>
+    <string name="label_auto_memory_cleanup">Tự dọn bộ nhớ sau phiên xem</string>
+    <string name="label_auto_memory_cleanup_desc">Giải phóng bộ đệm RAM, kết nối HTTP nhàn rỗi và tệp tạm khi thoát ứng dụng hoặc khi TV ngắt kết nối.</string>
+    <string name="card_memory_health_title">Kiểm tra &amp; Dọn bộ nhớ phiên</string>
+    <string name="card_memory_health_desc">Theo dõi bộ nhớ Heap và RAM thiết bị, tự động thu hồi bộ đệm sau khi xem xong.</string>
+    <string name="label_app_heap">Heap ứng dụng</string>
+    <string name="label_device_free_ram">RAM trống</string>
+    <string name="action_run_memory_cleanup">Kiểm tra &amp; Dọn bộ nhớ ngay</string>
+    <string name="card_disk_cache_title">Bộ đệm đĩa &amp; Lưu trữ</string>
+    <string name="action_clear_cache">Xóa bộ đệm luồng</string>
+    <string name="action_clear_transcoded">Xóa tệp đã chuyển mã</string>
+    <string name="card_proxy_headers_title">Tiêu đề Proxy nguồn</string>
+    <string name="action_save_headers">Lưu tiêu đề Proxy</string>
+
+    <!-- Guide Dialog -->
+    <string name="dialog_connect_tv_title">Kết nối TV của bạn</string>
+    <string name="dialog_enter_address_label">NHẬP ĐỊA CHỈ MÁY CHỦ NÀY TRÊN TV</string>
+    <string name="action_copy_server">Chép Máy chủ</string>
+    <string name="action_copy_addon">Chép Addon</string>
+    <string name="action_done">Xong</string>
+
+    <!-- Notifications & Content Descriptions -->
+    <string name="notification_channel_name">Máy chủ Media StreamBridge</string>
+    <string name="notification_channel_desc">Giữ máy chủ phát LAN và bộ chuyển mã phần cứng luôn hoạt động cho TV kết nối.</string>
+    <string name="cd_server_hero">Hình minh họa cầu nối tín hiệu phát sóng</string>
+    <string name="cd_copy_endpoint">Sao chép URL máy chủ</string>
+    <string name="cd_share_endpoint">Chia sẻ URL máy chủ</string>
+</resources>

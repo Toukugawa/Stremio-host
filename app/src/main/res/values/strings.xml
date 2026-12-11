@@ -1,0 +1,148 @@
+<resources>
+    <string name="app_name">StreamBridge</string>
+
+    <!-- Navigation -->
+    <string name="nav_server">Server</string>
+    <string name="nav_bridge">Transcode</string>
+    <string name="nav_diagnostics">Diagnostics</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Server Hub -->
+    <string name="server_status_online">BRIDGE ONLINE</string>
+    <string name="server_status_offline">SERVER STANDBY</string>
+    <string name="server_hero_title">StreamBridge LAN Server</string>
+    <string name="server_hero_running">Serving 206 byte-range cache &amp; codec bridge on %1$s</string>
+    <string name="server_hero_standby">Start the server so Stremio, Nuvio, and Smart TVs on Wi-Fi can stream P2P torrents and HTTP videos.</string>
+    <string name="action_start_server">Start Bridge Server</string>
+    <string name="action_stop_server">Stop Bridge Server</string>
+    <string name="action_tv_guide_short">TV Guide</string>
+    <string name="action_probe_and_bridge">Probe &amp; Bridge</string>
+    <string name="action_probing">Probing…</string>
+    <string name="action_pick_local_video">Pick Local Video</string>
+    <string name="metric_active_clients">ACTIVE TV CLIENTS</string>
+    <string name="metric_lan_throughput">LAN THROUGHPUT</string>
+    <string name="metric_cache_hit">CACHE HIT RATIO</string>
+    <string name="metric_local_storage">LOCAL STORAGE</string>
+    <string name="section_tv_endpoints">TV &amp; App Endpoints</string>
+    <string name="endpoint_server_label">Streaming Server URL (Stremio / Nuvio)</string>
+    <string name="endpoint_server_hint">Paste into Stremio Settings → Streaming Server URL</string>
+    <string name="endpoint_addon_label">Built-in Stremio &amp; Nuvio Addon</string>
+    <string name="endpoint_addon_hint">Install in Addons to browse bridged MP4 &amp; HLS library on TV</string>
+    <string name="endpoint_web_label">LAN Web Control Panel</string>
+    <string name="endpoint_web_hint">Open on TV browser or phone to launch cached proxy links</string>
+    <string name="card_bridge_probe_title">Bridge &amp; Inspect Media for TV</string>
+    <string name="card_bridge_probe_auto_desc">Auto-transcodes incompatible codecs for %1$s.</string>
+    <string name="card_bridge_probe_manual_desc">Probe remote HTTP/HLS URLs or local videos to detect unsupported TV codecs.</string>
+    <string name="label_stream_url">Stream URL, Magnet Link, or InfoHash</string>
+    <string name="label_display_title">Display Title (Optional)</string>
+    <string name="section_active_p2p">Active P2P Swarms (%1$d)</string>
+    <string name="p2p_file_selector_label">Select Video File in Torrent</string>
+    <string name="action_copy_tv_stream">Copy TV Stream</string>
+    <string name="action_stop_purge">Stop &amp; Purge</string>
+    <string name="section_recent_media">Recent Bridged Media</string>
+    <string name="action_manage_all">Manage All</string>
+    <string name="action_copy_tv_mp4">Copy TV MP4</string>
+    <string name="action_copy_link">Copy Link</string>
+
+    <!-- Transcode & Silicon -->
+    <string name="section_tv_profiles">Target TV Compatibility Profile</string>
+    <string name="section_tv_profiles_desc">Select your TV or player so StreamBridge filters unsupported video and audio codecs automatically.</string>
+    <string name="card_silicon_title">Hardware, Software &amp; Fragmentation</string>
+    <string name="label_detected_soc">Detected: %1$s</string>
+    <string name="soc_auto">Auto-Detect</string>
+    <string name="soc_snapdragon">Snapdragon</string>
+    <string name="soc_exynos">Exynos</string>
+    <string name="switch_sw_encoder_title">Software Encoder Fallback (Bypass HW)</string>
+    <string name="switch_dirty_frag_title">Dirty Frag (Fragmented MP4 Output)</string>
+    <string name="card_codec_rules_title">Codec Filter &amp; Tizen 2.4 Rules</string>
+    <string name="switch_auto_transcode_title">Auto-Transcode Incompatible Files on Probe</string>
+    <string name="switch_legacy_hls_title">Strict Tizen 2.4 Mode (Legacy HLS v3 + Strict MP4)</string>
+    <string name="section_bridged_library">Bridged Media Library (%1$d)</string>
+    <string name="empty_library_title">No Media Bridged Yet</string>
+    <string name="empty_library_desc">Go to the Server tab to paste a stream URL or pick a local video. StreamBridge inspects codecs and prepares TV-safe MP4 &amp; HLS links.</string>
+    <string name="action_transcode_for_tv">Transcode for TV</string>
+    <string name="action_retranscode">Re-Transcode</string>
+    <string name="action_force_mp4">Force MP4 Copy</string>
+    <string name="action_converting">Converting…</string>
+
+    <!-- Diagnostics -->
+    <string name="card_selftest_title">TV Fetch &amp; Playback Self-Test</string>
+    <string name="card_selftest_desc">Verifies CORS preflight, strict MP4 headers, HTTP 206 byte-range seeking, Legacy HLS v3, and Stremio/Nuvio handshakes.</string>
+    <string name="action_run_self_test">Run TV Compatibility Test</string>
+    <string name="action_testing_self_test">Testing HTTP 206 &amp; Tizen 2.4…</string>
+    <string name="section_live_traffic">Live TV HTTP Traffic (%1$d)</string>
+    <string name="traffic_capturing">Capturing requests on :%1$d</string>
+    <string name="traffic_standby">Start server to inspect incoming TV requests</string>
+    <string name="action_clear_logs">Clear Logs</string>
+    <string name="empty_traffic_title">No HTTP traffic recorded yet</string>
+    <string name="empty_traffic_desc">Run the compatibility test or connect Stremio/Nuvio on your TV to inspect Range headers, status codes, and playback diagnostics.</string>
+    <string name="card_p2p_status_title">Built-in P2P BitTorrent Engine</string>
+    <string name="card_p2p_status_desc">Streams Stremio torrent hashes and magnet links sequentially with balanced seeding and auto-cleanup.</string>
+    <string name="card_hw_codec_title">Device Hardware Codec Engine</string>
+    <string name="card_hw_codec_desc">Active silicon pipeline and Android MediaCodec encoders available for Media3 Transformer.</string>
+    <string name="active_pipeline_label">ACTIVE PIPELINE</string>
+
+    <!-- Settings & Display / Language / Form Factor -->
+    <string name="card_display_title">Display, Language &amp; Form Factor</string>
+    <string name="card_display_desc">Auto-matches device language, adapts to screen ratio, and blends eye-comfort colors.</string>
+    <string name="label_app_language">App Language</string>
+    <string name="label_device_language_badge">Device: %1$s</string>
+    <string name="lang_auto">Auto</string>
+    <string name="label_eye_comfort_theme">Eye-Comfort Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_soft_light">Soft Light</string>
+    <string name="theme_calm_dark">Calm Dark</string>
+    <string name="label_material_you_mix">Material You Wallpaper Mix</string>
+    <string name="label_material_you_mix_desc">Blends your Android 12+ wallpaper colors with the Dream Chaser rose-plum &amp; mint palette.</string>
+    <string name="label_color_mix_balance">Color Mix Balance</string>
+    <string name="mix_dream_chaser">Dream Chaser</string>
+    <string name="mix_balanced">Balanced Mix</string>
+    <string name="mix_wallpaper">Wallpaper Heavy</string>
+    <string name="label_live_palette_preview">Live Color Mix</string>
+    <string name="label_form_factor">Screen Ratio &amp; Form Factor</string>
+    <string name="form_auto">Auto</string>
+    <string name="form_phone">Phone</string>
+    <string name="form_tablet">Tablet</string>
+    <string name="form_detected_readout">Screen: %1$d×%2$ddp · %3$s · Detected: %4$s</string>
+    <string name="card_lan_network_title">LAN Server &amp; Discovery</string>
+    <string name="label_http_port">HTTP Port</string>
+    <string name="action_apply">Apply</string>
+    <string name="label_downstream_limiter">Downstream Bandwidth Limit (Legacy TV Wi-Fi)</string>
+    <string name="label_downstream_limiter_desc">Per-stream cap with a 2-second fast-start burst so older 2.4 GHz TV Wi-Fi stays smooth without socket drops.</string>
+    <string name="label_unlimited">Unlimited</string>
+    <string name="label_auto_memory_cleanup">Auto Memory Cleanup After Session</string>
+    <string name="label_auto_memory_cleanup_desc">Frees RAM buffers, idle HTTP pools, and stale temp files on app exit or after TV disconnects.</string>
+    <string name="card_memory_health_title">Session Memory Health &amp; Cleanup</string>
+    <string name="card_memory_health_desc">Monitors app heap &amp; system RAM and reclaims session buffers after viewing ends.</string>
+    <string name="label_app_heap">App Heap</string>
+    <string name="label_device_free_ram">Device Free RAM</string>
+    <string name="action_run_memory_cleanup">Run Memory Check &amp; Cleanup</string>
+    <string name="card_disk_cache_title">Disk Range Cache &amp; Storage</string>
+    <string name="action_clear_cache">Clear Stream Cache</string>
+    <string name="action_clear_transcoded">Clear Transcoded Files</string>
+    <string name="card_p2p_engine_title">P2P BitTorrent Streaming Engine</string>
+    <string name="card_p2p_engine_desc">Sequential stream-and-purge torrent engine with balanced seeding while the bridge server runs.</string>
+    <string name="label_p2p_enable">Enable Built-in P2P Torrent Client</string>
+    <string name="label_p2p_enable_desc">Automatically handles Stremio TV torrent streams (/infoHash/fileIdx) and pasted magnet links.</string>
+    <string name="label_p2p_upload_cap">Balanced Seeding Upload Cap</string>
+    <string name="label_p2p_upload_cap_desc">Caps peer upload bandwidth while keeping healthy BitTorrent swarm reciprocity.</string>
+    <string name="label_p2p_max_peers">Max P2P Peer Connections</string>
+    <string name="label_p2p_idle_purge">Auto-Purge Idle Torrent Cache</string>
+    <string name="action_purge_p2p_cache">Purge P2P Cache</string>
+    <string name="card_proxy_headers_title">Upstream Proxy Headers</string>
+    <string name="action_save_headers">Save Proxy Headers</string>
+
+    <!-- Guide Dialog -->
+    <string name="dialog_connect_tv_title">Connect Your TV</string>
+    <string name="dialog_enter_address_label">ENTER THIS SERVER ADDRESS ON YOUR TV</string>
+    <string name="action_copy_server">Copy Server</string>
+    <string name="action_copy_addon">Copy Addon</string>
+    <string name="action_done">Done</string>
+
+    <!-- Notifications & Content Descriptions -->
+    <string name="notification_channel_name">StreamBridge Media Server</string>
+    <string name="notification_channel_desc">Keeps the local LAN streaming server and hardware transcoder active for connected TVs.</string>
+    <string name="cd_server_hero">Broadcast studio signal bridge artwork</string>
+    <string name="cd_copy_endpoint">Copy server endpoint URL</string>
+    <string name="cd_share_endpoint">Share server endpoint URL</string>
+</resources>
