@@ -48,10 +48,9 @@ class SessionMemoryCleaner(
             // 3. Sweep orphaned .tmp partial chunk or aborted transcode files (preserves valid cache & MP4s)
             val removedTemps = diskRangeCache.sweepOrphanTempFiles(skipActiveTranscode = hasActiveTranscode)
 
-            // 4. Purge idle/watched P2P torrent swarms & temporary piece caches when no TV is streaming
+            // 4. Purge watched/idle P2P torrent swarms without killing freshly-started TV streams
             val shouldForcePurgeP2p = !torrentEngine.hasActiveReaders && (
-                trigger == "Idle TV Disconnect" ||
-                    trigger == "Server Stopped" ||
+                trigger == "Server Stopped" ||
                     trigger == "Service Destroyed" ||
                     trigger == "Manual Check" ||
                     trigger == "App Exit" ||

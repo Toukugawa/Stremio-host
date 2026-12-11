@@ -7,6 +7,7 @@ import com.example.data.BridgeRepository
 import com.example.data.db.BridgedMediaEntity
 import com.example.data.db.RequestLogEntity
 import com.example.data.model.CodecFilterConfig
+import com.example.data.model.ConnectedTvClient
 import com.example.data.model.ServerStats
 import com.example.media.CodecInspector
 import com.example.media.DiskRangeCache
@@ -38,6 +39,7 @@ import java.net.Socket
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -56,6 +58,17 @@ class BridgeHttpServer(
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
     private var idleCleanupJob: Job? = null
+    private var clientReaperJob: Job? = null
+
+    private data class ClientSession(
+        val ip: String,
+        val deviceLabel: String,
+        val lastActivity: String,
+        val lastSeenMs: Long,
+        val openSockets: Int
+    )
+
+    private val connectedClientsMap = ConcurrentHashMap<String, ClientSession>()
 
     private val activeConnections = AtomicInteger(0)
     private val downstreamLimitMbps = AtomicInteger(0)
@@ -109,6 +122,12 @@ class BridgeHttpServer(
                     }
                 }
             }
+            clientReaperJob = scope.launch {
+                while (isActive && serverSocket != null) {
+                    delay(5_000L)
+                    pruneExpiredClientsAndPublish()
+                }
+            }
         } catch (e: Exception) {
             _stats.update {
                 it.copy(
@@ -124,11 +143,15 @@ class BridgeHttpServer(
         serverSocket = null
         acceptJob?.cancel()
         acceptJob = null
+        clientReaperJob?.cancel()
+        clientReaperJob = null
+        connectedClientsMap.clear()
         activeConnections.set(0)
         _stats.update {
             it.copy(
                 isRunning = false,
                 activeConnections = 0,
+                connectedClients = emptyList(),
                 currentThroughputBps = 0L,
                 nsdRegistered = false
             )
@@ -156,11 +179,15 @@ class BridgeHttpServer(
 
     private suspend fun handleClient(socket: Socket) {
         val startNs = System.nanoTime()
-        val clientIp = socket.inetAddress?.hostAddress ?: "unknown"
+        val clientIp = (socket.inetAddress?.hostAddress ?: "unknown").removePrefix("::ffff:")
+        val isRemoteClient = !isLoopbackIp(clientIp)
         idleCleanupJob?.cancel()
         idleCleanupJob = null
         activeConnections.incrementAndGet()
-        publishLiveCounters(0L)
+        if (isRemoteClient) {
+            recordClientSocketOpened(clientIp)
+        }
+        publishLiveCounters(_stats.value.currentThroughputBps)
 
         var method = "GET"
         var rawTarget = "/"
@@ -223,6 +250,15 @@ class BridgeHttpServer(
             val queryParams = parseQueryParams(rawQuery)
             val config = repository.getConfig()
             val sendBody = method != "HEAD"
+
+            if (isRemoteClient) {
+                recordClientRequest(
+                    ip = clientIp,
+                    userAgent = headers["user-agent"],
+                    path = path
+                )
+                publishLiveCounters(_stats.value.currentThroughputBps)
+            }
 
             when {
                 path == "/" || path == "/index.html" -> {
@@ -556,6 +592,9 @@ class BridgeHttpServer(
             runCatching { socket.close() }
             val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
             val remaining = activeConnections.decrementAndGet().coerceAtLeast(0)
+            if (isRemoteClient) {
+                recordClientSocketClosed(clientIp)
+            }
             totalRequests.incrementAndGet()
             totalBytesServed.addAndGet(bytesWritten)
             val bps = if (bytesWritten > 0) (bytesWritten * 1000L) / elapsedMs else 0L
@@ -565,7 +604,8 @@ class BridgeHttpServer(
                 rawTarget.startsWith("/proxy") ||
                 rawTarget.startsWith("/hlsv2/") ||
                 isBitTorrentInfoHashRoute(rawTarget.substringBefore('?'))
-            if (remaining == 0 && wasMediaStream && bytesWritten > 0L) {
+            // Only schedule idle cleanup after substantial playback bytes (ignore tiny 16-byte range probes)
+            if (remaining == 0 && wasMediaStream && bytesWritten > 65_536L) {
                 idleCleanupJob?.cancel()
                 idleCleanupJob = scope.launch {
                     delay(15_000L)
@@ -1022,9 +1062,26 @@ class BridgeHttpServer(
     }
 
     private fun buildStremioSettingsJson(config: CodecFilterConfig): String {
+        val dlLimitBytes = if (config.downstreamLimitMbps > 0) {
+            config.downstreamLimitMbps.toLong() * 125_000L
+        } else {
+            0L
+        }
         val values = JSONObject().apply {
-            put("serverVersion", "4.20.8-streambridge")
+            put("serverVersion", "4.20.8")
+            put("appPath", "")
+            put("cacheRoot", "")
             put("cacheSize", config.maxCacheSizeMb.toLong() * 1024L * 1024L)
+            put("btMaxConnections", config.p2pMaxConnections)
+            put("btHandshakeTimeout", 20000)
+            put("btRequestTimeout", 4000)
+            put("btDownloadSpeedSoftLimit", dlLimitBytes)
+            put("btDownloadSpeedHardLimit", dlLimitBytes)
+            put("btMinPeersForStable", 5)
+            put("localAddonEnabled", true)
+            put("transcodeConcurrency", 1)
+            put("transcodeTrackHeadroom", 1)
+            put("transcodeMaxBitRate", config.targetVideoBitrateMbps.toLong() * 1_000_000L)
             put("transcodeProfile", config.tvProfile.id)
             put("transcodeHardwareAccel", !config.useSoftwareEncoder)
             put("socTweakMode", config.socTweakMode.id)
@@ -1032,6 +1089,7 @@ class BridgeHttpServer(
             put("legacyHlsStrictMp4", config.legacyHlsStrictMp4)
             put("autoTranscodeOnProbe", config.autoTranscodeOnProbe)
             put("proxyStreamsEnabled", true)
+            put("p2pEnabled", config.p2pEnabled)
             put("remoteHttps", "")
         }
         return JSONObject().apply {
@@ -1277,17 +1335,141 @@ class BridgeHttpServer(
         }.toMap()
     }
 
+    private fun isLoopbackIp(ip: String): Boolean {
+        val clean = ip.trim().lowercase(Locale.US)
+        return clean.isEmpty() ||
+            clean == "unknown" ||
+            clean == "localhost" ||
+            clean.startsWith("127.") ||
+            clean == "::1" ||
+            clean == "0:0:0:0:0:0:0:1"
+    }
+
+    private fun inferDeviceLabel(userAgent: String?, existingLabel: String?): String {
+        val ua = userAgent.orEmpty()
+        val inferred = when {
+            ua.contains("Tizen", ignoreCase = true) || ua.contains("SMART-TV", ignoreCase = true) || ua.contains("Samsung", ignoreCase = true) -> "Samsung Tizen TV"
+            ua.contains("Web0S", ignoreCase = true) || ua.contains("webOS", ignoreCase = true) || ua.contains("LG", ignoreCase = true) -> "LG webOS TV"
+            ua.contains("Stremio", ignoreCase = true) -> "Stremio TV"
+            ua.contains("Nuvio", ignoreCase = true) -> "Nuvio Client"
+            ua.contains("ExoPlayer", ignoreCase = true) || ua.contains("AndroidTV", ignoreCase = true) || ua.contains("Android TV", ignoreCase = true) -> "Android TV"
+            ua.contains("VLC", ignoreCase = true) || ua.contains("LibVLC", ignoreCase = true) -> "VLC Player"
+            ua.contains("Kodi", ignoreCase = true) -> "Kodi Media Player"
+            ua.contains("AppleTV", ignoreCase = true) || ua.contains("AppleCoreMedia", ignoreCase = true) -> "Apple TV"
+            ua.contains("Lavf", ignoreCase = true) || ua.contains("mpv", ignoreCase = true) -> "TV Media Player"
+            else -> null
+        }
+        return inferred ?: existingLabel?.takeIf { it != "Smart TV" } ?: "Smart TV"
+    }
+
+    private fun inferActivityLabel(path: String): String {
+        return when {
+            isBitTorrentInfoHashRoute(path) -> {
+                when {
+                    path.endsWith("/create") -> "Starting P2P"
+                    path.endsWith("/stats.json") -> "P2P Connected"
+                    else -> "Streaming P2P"
+                }
+            }
+            path.startsWith("/stream/") || path.startsWith("/proxy") || path.startsWith("/hlsv2/") || path.startsWith("/hls/") -> "Streaming Video"
+            path == "/settings" || path == "/device-info" || path == "/capabilities" -> "Stremio Connected"
+            path == "/manifest.json" || path.startsWith("/catalog/") || path.startsWith("/meta/") -> "Browsing Addon"
+            else -> "Connected"
+        }
+    }
+
+    private fun recordClientSocketOpened(ip: String) {
+        val now = System.currentTimeMillis()
+        connectedClientsMap.compute(ip) { _, prev ->
+            if (prev == null) {
+                ClientSession(
+                    ip = ip,
+                    deviceLabel = "Smart TV",
+                    lastActivity = "Connected",
+                    lastSeenMs = now,
+                    openSockets = 1
+                )
+            } else {
+                prev.copy(
+                    lastSeenMs = now,
+                    openSockets = prev.openSockets + 1
+                )
+            }
+        }
+    }
+
+    private fun recordClientRequest(ip: String, userAgent: String?, path: String) {
+        val now = System.currentTimeMillis()
+        connectedClientsMap.compute(ip) { _, prev ->
+            val label = inferDeviceLabel(userAgent, prev?.deviceLabel)
+            val activity = inferActivityLabel(path)
+            ClientSession(
+                ip = ip,
+                deviceLabel = label,
+                lastActivity = activity,
+                lastSeenMs = now,
+                openSockets = (prev?.openSockets ?: 1).coerceAtLeast(1)
+            )
+        }
+    }
+
+    private fun recordClientSocketClosed(ip: String) {
+        val now = System.currentTimeMillis()
+        connectedClientsMap.computeIfPresent(ip) { _, prev ->
+            prev.copy(
+                lastSeenMs = now,
+                openSockets = (prev.openSockets - 1).coerceAtLeast(0)
+            )
+        }
+    }
+
+    private fun pruneExpiredClientsAndPublish() {
+        val now = System.currentTimeMillis()
+        var removedAny = false
+        val iterator = connectedClientsMap.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next().value
+            if (entry.openSockets <= 0 && (now - entry.lastSeenMs) > CLIENT_SESSION_TTL_MS) {
+                iterator.remove()
+                removedAny = true
+            }
+        }
+        val activeSnapshot = snapshotActiveRemoteClients(now)
+        if (removedAny || activeSnapshot.size != _stats.value.connectedClients.size) {
+            publishLiveCounters(if (activeConnections.get() > 0) _stats.value.currentThroughputBps else 0L)
+        }
+    }
+
+    private fun snapshotActiveRemoteClients(now: Long): List<ConnectedTvClient> {
+        return connectedClientsMap.values
+            .filter { it.openSockets > 0 || (now - it.lastSeenMs) <= CLIENT_SESSION_TTL_MS }
+            .sortedByDescending { it.lastSeenMs }
+            .map {
+                ConnectedTvClient(
+                    ip = it.ip,
+                    deviceLabel = it.deviceLabel,
+                    lastActivity = it.lastActivity,
+                    lastSeenMs = it.lastSeenMs,
+                    isStreamingNow = it.openSockets > 0
+                )
+            }
+    }
+
     private fun publishLiveCounters(latestBps: Long) {
+        val activeClients = snapshotActiveRemoteClients(System.currentTimeMillis())
         _stats.update {
             it.copy(
-                activeConnections = activeConnections.get().coerceAtLeast(0),
+                activeConnections = activeClients.size,
+                connectedClients = activeClients,
                 totalRequestsServed = totalRequests.get(),
                 totalBytesServed = totalBytesServed.get(),
                 cacheHits = cacheHits.get(),
                 cacheMisses = cacheMisses.get(),
                 currentThroughputBps = latestBps,
                 diskCacheBytes = diskRangeCache.getDiskCacheSizeBytes(),
-                transcodedBytes = diskRangeCache.getTranscodedSizeBytes()
+                transcodedBytes = diskRangeCache.getTranscodedSizeBytes(),
+                p2pCacheBytes = torrentEngine.getP2pCacheSizeBytes(),
+                activeP2pSwarms = torrentEngine.activeSwarmCount
             )
         }
     }
@@ -1405,7 +1587,11 @@ class BridgeHttpServer(
                 return rewriteHlsPlaylistUrls(fetched, mediaUrl)
             }
         }
-        val proxiedStream = buildProxyUrl(base, mediaUrl)
+        val streamTarget = if (mediaUrl.startsWith(base, ignoreCase = true)) {
+            mediaUrl
+        } else {
+            buildProxyUrl(base, mediaUrl)
+        }
         return buildString {
             appendLine("#EXTM3U")
             appendLine("#EXT-X-VERSION:${if (config.legacyHlsStrictMp4) 3 else 4}")
@@ -1413,7 +1599,7 @@ class BridgeHttpServer(
             appendLine("#EXT-X-MEDIA-SEQUENCE:0")
             appendLine("#EXT-X-PLAYLIST-TYPE:VOD")
             appendLine("#EXTINF:3600.000,")
-            appendLine(proxiedStream)
+            appendLine(streamTarget)
             appendLine("#EXT-X-ENDLIST")
         }
     }
@@ -1494,6 +1680,8 @@ class BridgeHttpServer(
     }
 
     companion object {
+        private const val CLIENT_SESSION_TTL_MS = 120_000L
+
         fun buildProxyUrl(baseUrl: String, remoteUrl: String): String {
             val encoded = URLEncoder.encode(remoteUrl, "UTF-8")
             return "$baseUrl/proxy?url=$encoded"

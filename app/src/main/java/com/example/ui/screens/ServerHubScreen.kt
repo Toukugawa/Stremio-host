@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.db.BridgedMediaEntity
 import com.example.data.model.CodecFilterConfig
+import com.example.data.model.ConnectedTvClient
 import com.example.data.model.ServerStats
 import com.example.data.model.TorrentEngineStatus
 import com.example.data.model.TorrentSwarmUiState
@@ -157,6 +158,14 @@ fun ServerHubScreen(
                     )
                 }
                 item { TelemetryGrid(stats = stats) }
+                if (stats.connectedClients.isNotEmpty()) {
+                    item {
+                        ConnectedTvClientsCard(
+                            clients = stats.connectedClients,
+                            pulseAlpha = pulseAlpha
+                        )
+                    }
+                }
                 item {
                     QuickBridgeProbeCard(
                         config = config,
@@ -247,6 +256,14 @@ fun ServerHubScreen(
                 )
             }
             item { TelemetryGrid(stats = stats) }
+            if (stats.connectedClients.isNotEmpty()) {
+                item {
+                    ConnectedTvClientsCard(
+                        clients = stats.connectedClients,
+                        pulseAlpha = pulseAlpha
+                    )
+                }
+            }
             if (activeSwarms.isNotEmpty()) {
                 item {
                     Text(
@@ -585,6 +602,119 @@ private fun TelemetryGrid(stats: ServerStats) {
                 accent = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
+
+@Composable
+private fun ConnectedTvClientsCard(
+    clients: List<ConnectedTvClient>,
+    pulseAlpha: Float
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("connected_tv_clients_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Tv,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tr(R.string.section_connected_tvs, clients.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                StatusPill(
+                    text = tr(R.string.client_badge_live),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+            clients.forEach { client ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .alpha(if (client.isStreamingNow) pulseAlpha else 0.9f)
+                                    .background(MaterialTheme.colorScheme.tertiary)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = client.deviceLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = client.ip,
+                                    fontFamily = MonoFontFamily,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        StatusPill(
+                            text = client.lastActivity.uppercase(),
+                            containerColor = if (client.isStreamingNow) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                            contentColor = if (client.isStreamingNow) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.secondary
+                            }
+                        )
+                    }
+                }
+            }
         }
     }
 }

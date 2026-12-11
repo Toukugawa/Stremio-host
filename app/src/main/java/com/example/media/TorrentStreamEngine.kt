@@ -758,14 +758,20 @@ class TorrentStreamEngine(
         val uploadBps = if (config.p2pUploadLimitKbps <= 0) 0 else config.p2pUploadLimitKbps * 1024
         return SettingsPack().apply {
             setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.announce_to_all_trackers.swigValue(), true)
+            setBoolean(settings_pack.bool_types.announce_to_all_tiers.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_incoming_utp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_outgoing_utp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_incoming_tcp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_outgoing_tcp.swigValue(), true)
             connectionsLimit(config.p2pMaxConnections.coerceIn(15, 200))
             uploadRateLimit(uploadBps)
             activeDownloads(4)
             activeSeeds(4)
             activeLimit(8)
-            setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
-            setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
-            setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
             setString(
                 settings_pack.string_types.dht_bootstrap_nodes.swigValue(),
                 DHT_BOOTSTRAP_NODES

@@ -260,11 +260,20 @@ data class MediaProbeResult(
         get() = needsVideoTranscode || needsAudioTranscode || needsContainerRemux
 }
 
+data class ConnectedTvClient(
+    val ip: String,
+    val deviceLabel: String,
+    val lastActivity: String,
+    val lastSeenMs: Long,
+    val isStreamingNow: Boolean = false
+)
+
 data class ServerStats(
     val isRunning: Boolean = false,
     val lanIp: String = "127.0.0.1",
     val port: Int = 11470,
     val activeConnections: Int = 0,
+    val connectedClients: List<ConnectedTvClient> = emptyList(),
     val totalRequestsServed: Long = 0,
     val totalBytesServed: Long = 0,
     val cacheHits: Long = 0,

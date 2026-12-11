@@ -99,8 +99,8 @@ class TorrentHttpHandler(
             return P2pServeResult(200, "application/json", if (sendBody) body.size.toLong() else 0L, "P2P swarm stopped & cache purged")
         }
 
-        // 4. /:infoHash/:fileIdx (or /:infoHash) -> Sequential HTTP 206 P2P video stream
-        val requestedFileIdx = second?.toIntOrNull() ?: -1
+        // 4. /:infoHash/:fileIdx (or /:infoHash/:fileIdx.mp4 or /:infoHash/:fileIdx/Movie.mkv) -> Sequential HTTP 206 P2P video stream
+        val requestedFileIdx = second?.substringBefore('.')?.toIntOrNull() ?: -1
         val queryTrackers = extractTrackers(requestBody, rawQuery)
 
         val prepared = torrentEngine.prepareFileForStreaming(
@@ -138,21 +138,20 @@ class TorrentHttpHandler(
         val code = if (isPartial) 206 else 200
         val reason = if (isPartial) "Partial Content" else "OK"
 
-        writeP2pMediaHeaders(
-            output = output,
-            code = code,
-            reason = reason,
-            mimeType = prepared.mimeType,
-            fileName = prepared.fileName,
-            contentLength = length,
-            start = start,
-            end = end,
-            totalLength = prepared.fileSize,
-            isPartial = isPartial
-        )
-        output.flush()
-
         if (!sendBody) {
+            writeP2pMediaHeaders(
+                output = output,
+                code = code,
+                reason = reason,
+                mimeType = prepared.mimeType,
+                fileName = prepared.fileName,
+                contentLength = length,
+                start = start,
+                end = end,
+                totalLength = prepared.fileSize,
+                isPartial = isPartial
+            )
+            output.flush()
             return P2pServeResult(
                 statusCode = code,
                 mimeType = prepared.mimeType,
@@ -165,6 +164,47 @@ class TorrentHttpHandler(
         var totalSent = 0L
         var raf: RandomAccessFile? = null
         try {
+            // Ensure the first requested piece is actually downloaded before sending 206/200 headers.
+            // Legacy Smart TV players (e.g. Samsung Tizen AVPlay) abort if headers arrive followed by silence.
+            val firstReqAbsOffset = prepared.fileOffsetInTorrent + start
+            val firstReqPiece = (firstReqAbsOffset / prepared.pieceLength).toInt()
+                .coerceIn(prepared.firstPiece, prepared.lastPiece)
+            val firstPieceReady = torrentEngine.awaitPieceReady(
+                prepared = prepared,
+                pieceIndex = firstReqPiece,
+                timeoutMs = 18_000L
+            )
+            if (!firstPieceReady) {
+                val snap = torrentEngine.getStatsSnapshot(infoHash, prepared.fileIndex)
+                val peers = snap?.peers ?: 0
+                val progressPct = ((snap?.streamProgress ?: 0.0) * 100.0).toInt()
+                val msg = "Buffering P2P piece #$firstReqPiece for ${prepared.fileName} ($peers peers, $progressPct%) — TV will retry."
+                val body = JSONObject()
+                    .put("error", "buffering_first_piece")
+                    .put("piece", firstReqPiece)
+                    .put("peers", peers)
+                    .put("progress", progressPct)
+                    .put("message", msg)
+                    .toString()
+                    .toByteArray(Charsets.UTF_8)
+                writeJsonResponse(output, 503, "Service Unavailable", body, sendBody = true, retryAfterSec = 2)
+                return P2pServeResult(503, "application/json", body.size.toLong(), msg, isError = true)
+            }
+
+            writeP2pMediaHeaders(
+                output = output,
+                code = code,
+                reason = reason,
+                mimeType = prepared.mimeType,
+                fileName = prepared.fileName,
+                contentLength = length,
+                start = start,
+                end = end,
+                totalLength = prepared.fileSize,
+                isPartial = isPartial
+            )
+            output.flush()
+
             val rateLimiter = StreamRateLimiter(
                 limitMbpsProvider = downstreamLimitMbpsProvider,
                 isActiveProvider = isServerAlive
@@ -190,7 +230,7 @@ class TorrentHttpHandler(
                 // Wait briefly for filesystem visibility right after the very first piece flushes
                 if (raf == null) {
                     var waitTries = 0
-                    while (!prepared.localFile.exists() && waitTries < 20) {
+                    while (!prepared.localFile.exists() && waitTries < 30) {
                         delay(50L)
                         waitTries++
                     }
@@ -203,13 +243,21 @@ class TorrentHttpHandler(
                 var toSendFromPiece = minOf(remaining, bytesUntilPieceEnd)
 
                 raf.seek(currentPos)
+                var emptyReads = 0
                 while (toSendFromPiece > 0L && isServerAlive()) {
                     val chunkLen = minOf(buffer.size.toLong(), toSendFromPiece).toInt()
                     val read = raf.read(buffer, 0, chunkLen)
                     if (read <= 0) {
-                        delay(30L)
-                        break
+                        emptyReads++
+                        if (emptyReads >= 40) {
+                            remaining = 0L
+                            break
+                        }
+                        delay(50L)
+                        raf.seek(currentPos)
+                        continue
                     }
+                    emptyReads = 0
                     rateLimiter.acquire(read)
                     output.write(buffer, 0, read)
                     output.flush()

@@ -139,6 +139,10 @@
     <string name="action_copy_addon">Copy Addon</string>
     <string name="action_done">Done</string>
 
+    <!-- Connected TV Clients -->
+    <string name="section_connected_tvs">Connected TV Clients (%1$d)</string>
+    <string name="client_badge_live">LIVE</string>
+
     <!-- Notifications & Content Descriptions -->
     <string name="notification_channel_name">StreamBridge Media Server</string>
     <string name="notification_channel_desc">Keeps the local LAN streaming server and hardware transcoder active for connected TVs.</string>
